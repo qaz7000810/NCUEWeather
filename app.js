@@ -8487,64 +8487,75 @@ function renderLiveTyphoon(list) {
     })
     .join("");
 
-  // 繪製第一筆可用的分析路徑與預報路徑潛勢。
-  const typhoon = list.find((t) => (t.track && t.track.length) || (t.forecastTrack && t.forecastTrack.length));
-  if (typhoon && realtimeState.typhoonMap) {
+  // 繪製所有颱風的分析路徑與預報路徑潛勢（原本只繪製第一筆）
+  if (realtimeState.typhoonMap) {
     const layers = [];
-    if (typhoon.track?.length) {
-      layers.push(
-        L.polyline(
-          typhoon.track.map((p) => [p.lat, p.lon]),
-          { color: "#2563eb", weight: 4, opacity: 0.9 }
-        ).bindTooltip("分析路徑")
-      );
-    }
-    if (typhoon.forecastTrack?.length) {
-      const forecastLinePoints = (typhoon.track?.length ? [typhoon.track[typhoon.track.length - 1]] : []).concat(typhoon.forecastTrack);
-      layers.push(
-        L.polyline(
-          forecastLinePoints.map((p) => [p.lat, p.lon]),
-          { color: "#f97316", weight: 3, opacity: 0.9, dashArray: "8 8" }
-        ).bindTooltip("路徑潛勢預報")
-      );
-      typhoon.forecastTrack.forEach((point) => {
-        const label = `${point.forecastHour ? `${point.forecastHour}小時` : "預報點"}${point.probabilityRadiusKm ? `｜70%半徑 ${point.probabilityRadiusKm} km` : ""}`;
+    const colors = ["#2563eb", "#7c3aed", "#06b6d4", "#10b981", "#f97316", "#ef4444"];
+    list.forEach((typhoon, idx) => {
+      const baseColor = colors[idx % colors.length];
+      if (typhoon.track?.length) {
         layers.push(
-          L.circleMarker([point.lat, point.lon], {
-            radius: 4,
-            color: "#c2410c",
-            weight: 1,
-            fillColor: "#f97316",
-            fillOpacity: 0.95,
-          }).bindTooltip(label)
+          L.polyline(
+            typhoon.track.map((p) => [p.lat, p.lon]),
+            { color: baseColor, weight: 4, opacity: 0.9 }
+          ).bindTooltip(`${sanitizeText(typhoon.name || "未命名")}｜分析路徑`)
         );
-        if (Number.isFinite(point.probabilityRadiusKm) && point.probabilityRadiusKm > 0) {
-          layers.push(
-            L.circle([point.lat, point.lon], {
-              radius: point.probabilityRadiusKm * 1000,
-              color: "#f97316",
-              weight: 1,
-              opacity: 0.45,
-              fillColor: "#fed7aa",
-              fillOpacity: 0.12,
-            }).bindTooltip(label)
-          );
-        }
-      });
-    }
-    realtimeState.typhoonLayer = L.featureGroup(layers).addTo(realtimeState.typhoonMap);
-    try {
-      const bounds = L.latLngBounds(layers.flatMap((layer) => {
-        const b = layer.getBounds?.();
-        if (b?.isValid()) return [b.getSouthWest(), b.getNorthEast()];
-        const latLng = layer.getLatLng?.();
-        return latLng ? [latLng] : [];
-      }));
-      if (bounds.isValid()) {
-        realtimeState.typhoonMap.fitBounds(bounds, { padding: [20, 20] });
       }
-    } catch (_) {
-      // ignore
+      if (typhoon.forecastTrack?.length) {
+        const forecastLinePoints = (typhoon.track?.length ? [typhoon.track[typhoon.track.length - 1]] : []).concat(typhoon.forecastTrack);
+        layers.push(
+          L.polyline(
+            forecastLinePoints.map((p) => [p.lat, p.lon]),
+            { color: "#f97316", weight: 3, opacity: 0.9, dashArray: "8 8" }
+          ).bindTooltip(`${sanitizeText(typhoon.name || "未命名")}｜路徑潛勢預報`)
+        );
+        typhoon.forecastTrack.forEach((point) => {
+          const label = `${point.forecastHour ? `${point.forecastHour}小時` : "預報點"}${point.probabilityRadiusKm ? `｜70%半徑 ${point.probabilityRadiusKm} km` : ""}`;
+          layers.push(
+            L.circleMarker([point.lat, point.lon], {
+              radius: 4,
+              color: "#c2410c",
+              weight: 1,
+              fillColor: "#f97316",
+              fillOpacity: 0.95,
+            }).bindTooltip(`${sanitizeText(typhoon.name || "未命名")}｜${label}`)
+          );
+          if (Number.isFinite(point.probabilityRadiusKm) && point.probabilityRadiusKm > 0) {
+            layers.push(
+              L.circle([point.lat, point.lon], {
+                radius: point.probabilityRadiusKm * 1000,
+                color: "#f97316",
+                weight: 1,
+                opacity: 0.45,
+                fillColor: "#fed7aa",
+                fillOpacity: 0.12,
+              }).bindTooltip(`${sanitizeText(typhoon.name || "未命名")}｜${label}`)
+            );
+          }
+        });
+      }
+    });
+
+    if (realtimeState.typhoonLayer) {
+      realtimeState.typhoonMap.removeLayer(realtimeState.typhoonLayer);
+      realtimeState.typhoonLayer = null;
+    }
+
+    if (layers.length) {
+      realtimeState.typhoonLayer = L.featureGroup(layers).addTo(realtimeState.typhoonMap);
+      try {
+        const bounds = L.latLngBounds(layers.flatMap((layer) => {
+          const b = layer.getBounds?.();
+          if (b?.isValid()) return [b.getSouthWest(), b.getNorthEast()];
+          const latLng = layer.getLatLng?.();
+          return latLng ? [latLng] : [];
+        }));
+        if (bounds.isValid()) {
+          realtimeState.typhoonMap.fitBounds(bounds, { padding: [20, 20] });
+        }
+      } catch (_) {
+        // ignore
+      }
     }
   }
   requestAnimationFrame(() => ensureRealtimeMapSized());
