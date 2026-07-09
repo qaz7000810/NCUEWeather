@@ -9762,7 +9762,7 @@ function getMarineForecastGroupsForMetric(metricKey) {
 }
 
 function isMarineLineChartMetric(metricKey) {
-  return metricKey === "windSpeed" || metricKey === "waveHeight" || metricKey === "current";
+  return metricKey === "windSpeed" || metricKey === "windScale" || metricKey === "waveHeight" || metricKey === "current";
 }
 
 function destroyMarineChart(stateKey) {
@@ -9780,7 +9780,7 @@ function getMarineMetricPrecision(metricKey) {
 }
 
 function getMarineMetricStepSize(metricKey) {
-  return metricKey === "windSpeed" ? 1 : 0.1;
+  return metricKey === "windSpeed" || metricKey === "windScale" ? 1 : 0.1;
 }
 
 function getMarineMetricValueAtTime(rows, metricKey, targetMs) {
@@ -9946,7 +9946,8 @@ function renderMarineMetricLineChart(canvas, metricKey, towns, stateKey) {
             label: (context) => {
               const value = Number(context.parsed.y);
               const text = Number.isFinite(value) ? value.toFixed(precision) : context.parsed.y;
-              return `${context.dataset.label}: ${text}${unit ? ` ${unit}` : ""}`;
+              const suffix = metricKey === "windScale" ? " 級" : unit ? ` ${unit}` : "";
+              return `${context.dataset.label}: ${text}${suffix}`;
             },
           },
         },
