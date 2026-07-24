@@ -106,6 +106,9 @@ const dom = {
   healthTimeline: document.getElementById("healthTimeline"),
   healthTimelineLabel: document.getElementById("healthTimelineLabel"),
   healthTimelinePlayBtn: document.getElementById("healthTimelinePlayBtn"),
+  healthTimelineChart: document.getElementById("healthTimelineChart"),
+  healthTimelineChartTitle: document.getElementById("healthTimelineChartTitle"),
+  healthTimelineTown: document.getElementById("healthTimelineTown"),
   industryWeatherIndustry: document.getElementById("industryWeatherIndustry"),
   industryWeatherAnimalWrap: document.getElementById("industryWeatherAnimalWrap"),
   industryWeatherAnimal: document.getElementById("industryWeatherAnimal"),
@@ -115,6 +118,8 @@ const dom = {
   industryWeatherTimeline: document.getElementById("industryWeatherTimeline"),
   industryWeatherTimelineLabel: document.getElementById("industryWeatherTimelineLabel"),
   industryWeatherTimelinePlayBtn: document.getElementById("industryWeatherTimelinePlayBtn"),
+  industryWeatherChart: document.getElementById("industryWeatherChart"),
+  industryWeatherChartTown: document.getElementById("industryWeatherChartTown"),
   industryWeatherReloadBtn: document.getElementById("industryWeatherReloadBtn"),
   industryWeatherStatus: document.getElementById("industryWeatherStatus"),
   industryWeatherMap: document.getElementById("industryWeatherMap"),
@@ -272,9 +277,12 @@ const healthState = {
   countyCodeMap: null,
   timelineKeys: [],
   timelineEntries: new Map(),
+  timelineSeries: new Map(),
   timelineIndex: 0,
   timelineTimer: null,
   timelinePlaying: false,
+  timelineChart: null,
+  timelineTown: "",
 };
 
 const industryWeatherState = {
@@ -291,6 +299,7 @@ const industryWeatherState = {
   forecastIndex: 0,
   forecastTimer: null,
   forecastPlaying: false,
+  forecastChart: null,
 };
 
 const townForecastState = {
@@ -858,6 +867,9 @@ const healthView = {
     timeline: dom.healthTimeline,
     timelineLabel: dom.healthTimelineLabel,
     playBtn: dom.healthTimelinePlayBtn,
+    timelineChart: dom.healthTimelineChart,
+    timelineChartTitle: dom.healthTimelineChartTitle,
+    timelineTown: dom.healthTimelineTown,
   },
   state: healthState,
   geojsonUrl: "./data/changhua/changhua_townships.geojson",
@@ -3535,6 +3547,10 @@ function bindHealthViewEvents() {
     healthView.state.timelineIndex = Number.isFinite(idx) ? idx : 0;
     renderHealthTimelineFrame();
   });
+  healthView.dom.timelineTown?.addEventListener("change", () => {
+    healthView.state.timelineTown = healthView.dom.timelineTown.value || "";
+    renderHealthTimelineChart(healthView.dom.metric?.value);
+  });
   healthView.dom.playBtn?.addEventListener("click", toggleHealthTimelinePlayback);
   healthView.dom.valueHeader?.addEventListener("click", () => {
     healthView.state.sortDir = healthView.state.sortDir === "desc" ? "asc" : "desc";
@@ -3578,6 +3594,7 @@ function bindIndustryWeatherEvents() {
     industryWeatherState.selectedTownName = townKey;
     renderIndustryWeatherMap();
     renderIndustryWeatherInfo();
+    renderIndustryWeatherChart();
   });
   dom.industryWeatherReloadBtn?.addEventListener("click", loadIndustryWeatherData);
 }
@@ -4958,7 +4975,141 @@ function configureIndustryWeatherTimeline() {
   dom.industryWeatherTimeline.step = "1";
   dom.industryWeatherTimeline.value = String(industryWeatherState.forecastIndex);
   syncIndustryWeatherForecastFrame();
+  renderIndustryWeatherChart();
   updateIndustryWeatherPlaybackButton();
+}
+
+function destroyIndustryWeatherChart() {
+  if (industryWeatherState.forecastChart) {
+    industryWeatherState.forecastChart.destroy();
+    industryWeatherState.forecastChart = null;
+  }
+}
+
+function renderIndustryWeatherChart() {
+  destroyIndustryWeatherChart();
+  const canvas = dom.industryWeatherChart;
+  const townName = industryWeatherState.selectedTownKey;
+  const frames = industryWeatherState.forecastFrames || [];
+  const timeline = industryWeatherState.forecastByTown.get(townName) || [];
+  if (dom.industryWeatherChartTown) {
+    dom.industryWeatherChartTown.textContent = townName ? `彰化縣 ${townName}` : "--";
+  }
+  if (!canvas || typeof Chart === "undefined" || !townName || !frames.length || !timeline.length) return;
+
+  const valuesByTime = new Map(timeline.map((entry) => [entry.dataTime, entry]));
+  const cursorPlugin = {
+    id: "industryWeatherTimelineCursor",
+    afterDatasetsDraw(chart) {
+      const xScale = chart.scales.x;
+      const chartArea = chart.chartArea;
+      const index = Math.max(0, Math.min(frames.length - 1, Number(industryWeatherState.forecastIndex || 0)));
+      const x = xScale.getPixelForValue(index);
+      if (!Number.isFinite(x)) return;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  industryWeatherState.forecastChart = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: {
+      labels: frames.map((frame) => formatObsTime(frame) || frame),
+      datasets: [
+        {
+          label: "溫度",
+          data: frames.map((frame) => {
+            const value = valuesByTime.get(frame)?.temperature;
+            return isValidObservation(value) ? Number(value) : null;
+          }),
+          borderColor: "#dc2626",
+          backgroundColor: "rgba(220, 38, 38, 0.1)",
+          borderWidth: 2.5,
+          pointRadius: (ctx) => ctx.dataIndex === Number(industryWeatherState.forecastIndex || 0) ? 5 : 2,
+          pointHoverRadius: 6,
+          pointBackgroundColor: (ctx) => ctx.dataIndex === Number(industryWeatherState.forecastIndex || 0) ? "#7f1d1d" : "#dc2626",
+          tension: 0.25,
+          spanGaps: true,
+          yAxisID: "temperature",
+        },
+        {
+          label: "THI",
+          data: frames.map((frame) => {
+            const value = valuesByTime.get(frame)?.thi;
+            return isValidObservation(value) ? Number(value) : null;
+          }),
+          borderColor: "#2563eb",
+          backgroundColor: "rgba(37, 99, 235, 0.1)",
+          borderWidth: 2.5,
+          pointRadius: (ctx) => ctx.dataIndex === Number(industryWeatherState.forecastIndex || 0) ? 5 : 2,
+          pointHoverRadius: 6,
+          pointBackgroundColor: (ctx) => ctx.dataIndex === Number(industryWeatherState.forecastIndex || 0) ? "#1e3a8a" : "#2563eb",
+          tension: 0.25,
+          spanGaps: true,
+          yAxisID: "thi",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: "top",
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              if (!Number.isFinite(ctx.parsed.y)) return `${ctx.dataset.label}: —`;
+              return ctx.dataset.yAxisID === "temperature"
+                ? `溫度: ${ctx.parsed.y.toFixed(1)}°C`
+                : `THI: ${ctx.parsed.y.toFixed(1)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: {
+            autoSkip: true,
+            maxRotation: 0,
+            maxTicksLimit: 9,
+          },
+          grid: { display: false },
+        },
+        temperature: {
+          type: "linear",
+          position: "left",
+          title: {
+            display: true,
+            text: "溫度（°C）",
+          },
+        },
+        thi: {
+          type: "linear",
+          position: "right",
+          title: {
+            display: true,
+            text: "THI",
+          },
+          grid: {
+            drawOnChartArea: false,
+          },
+        },
+      },
+    },
+    plugins: [cursorPlugin],
+  });
 }
 
 function buildIndustryTownDataFromStations(stations, geo) {
@@ -5276,6 +5427,8 @@ function toggleIndustryWeatherTimeline(show) {
   }
   if (!show) {
     stopIndustryWeatherPlayback();
+    destroyIndustryWeatherChart();
+    if (dom.industryWeatherChartTown) dom.industryWeatherChartTown.textContent = "--";
   }
   updateIndustryWeatherPlaybackButton();
 }
@@ -5293,6 +5446,9 @@ function syncIndustryWeatherForecastFrame() {
   ensureIndustryWeatherSelection();
   renderIndustryWeatherMap();
   renderIndustryWeatherInfo();
+  if (industryWeatherState.forecastChart) {
+    industryWeatherState.forecastChart.update("none");
+  }
 }
 
 function updateIndustryWeatherPlaybackButton() {
@@ -5479,6 +5635,7 @@ function renderIndustryWeatherMap() {
         syncIndustryTownSelect();
         renderIndustryWeatherMap();
         renderIndustryWeatherInfo();
+        renderIndustryWeatherChart();
       });
     },
   }).addTo(map);
@@ -8113,6 +8270,7 @@ function getHealthWindowTimes(times, windowHours = 72) {
 function buildHealthTimeline(locations, metricKey, windowHours = 72) {
   const { indexKeys, warningKeys } = getHealthElementConfig(metricKey);
   const timelineEntries = new Map();
+  const timelineSeries = new Map();
   const targetCounty = healthView.countyFilter ? normalizeCountyName(healthView.countyFilter) : null;
   locations.forEach((countyBlock) => {
     const county = normalizeCountyName(countyBlock?.CountyName || countyBlock?.countyName || "");
@@ -8129,13 +8287,23 @@ function buildHealthTimeline(locations, metricKey, windowHours = 72) {
       const filteredTimes = getHealthWindowTimes(times, windowHours);
       filteredTimes.forEach((t) => {
         const issueTime = t?.IssueTime || t?.issueTime || "";
+        if (!issueTime) return;
         const elements = t?.WeatherElements || t?.weatherElements || {};
+        const indexRaw = pickHealthValue(elements, indexKeys, /Index/i);
+        const indexValue = toNumber(indexRaw);
+        const series = timelineSeries.get(townName) || {
+          town: townName,
+          county,
+          values: new Map(),
+        };
+        series.values.set(issueTime, Number.isFinite(indexValue) ? indexValue : null);
+        timelineSeries.set(townName, series);
+
+        const arr = timelineEntries.get(issueTime) || [];
+        timelineEntries.set(issueTime, arr);
         const warningRaw = pickHealthValue(elements, warningKeys, /Warning/i);
         if (!hasHealthWarning(warningRaw)) return;
         const severity = getHealthWarningSeverity(warningRaw, metricKey);
-        const indexRaw = pickHealthValue(elements, indexKeys, /Index/i);
-        const indexValue = toNumber(indexRaw);
-        const arr = timelineEntries.get(issueTime) || [];
         arr.push({
           id: town?.Geocode || `${county}-${townName}`,
           name: townName,
@@ -8172,7 +8340,125 @@ function buildHealthTimeline(locations, metricKey, windowHours = 72) {
     });
     timelineEntries.set(k, arr);
   });
-  return { timelineKeys, timelineEntries };
+  return { timelineKeys, timelineEntries, timelineSeries };
+}
+
+function destroyHealthTimelineChart() {
+  if (healthView.state.timelineChart) {
+    healthView.state.timelineChart.destroy();
+    healthView.state.timelineChart = null;
+  }
+}
+
+function getDefaultHealthTimelineTown() {
+  let selectedTown = "";
+  let highestValue = -Infinity;
+  healthView.state.timelineSeries.forEach((series, townName) => {
+    series.values.forEach((value) => {
+      if (Number.isFinite(value) && value > highestValue) {
+        highestValue = value;
+        selectedTown = townName;
+      }
+    });
+  });
+  return selectedTown || Array.from(healthView.state.timelineSeries.keys()).sort((a, b) => a.localeCompare(b, "zh-Hant"))[0] || "";
+}
+
+function syncHealthTimelineTownOptions() {
+  const select = healthView.dom.timelineTown;
+  if (!select) return;
+  const towns = Array.from(healthView.state.timelineSeries.keys()).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const previousTown = healthView.state.timelineTown;
+  healthView.state.timelineTown = towns.includes(previousTown) ? previousTown : getDefaultHealthTimelineTown();
+  select.innerHTML = towns.map((town) => `<option value="${sanitizeText(town)}">${sanitizeText(town)}</option>`).join("");
+  select.value = healthView.state.timelineTown;
+  select.disabled = towns.length === 0;
+}
+
+function renderHealthTimelineChart(metricKey) {
+  destroyHealthTimelineChart();
+  const canvas = healthView.dom.timelineChart;
+  const keys = healthView.state.timelineKeys || [];
+  const townName = healthView.state.timelineTown;
+  const series = healthView.state.timelineSeries.get(townName);
+  const metric = rankingMetrics[metricKey];
+  if (healthView.dom.timelineChartTitle) {
+    healthView.dom.timelineChartTitle.textContent = `${metric?.label || "健康指數"}時間序列`;
+  }
+  if (!canvas || typeof Chart === "undefined" || !series || !keys.length) return;
+
+  const cursorPlugin = {
+    id: "healthTimelineCursor",
+    afterDatasetsDraw(chart) {
+      const xScale = chart.scales.x;
+      const chartArea = chart.chartArea;
+      const index = Math.max(0, Math.min(keys.length - 1, Number(healthView.state.timelineIndex || 0)));
+      const x = xScale.getPixelForValue(index);
+      if (!Number.isFinite(x)) return;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  healthView.state.timelineChart = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: {
+      labels: keys.map((key) => formatObsTime(key) || key),
+      datasets: [{
+        label: `${townName} ${metric?.label || "健康指數"}`,
+        data: keys.map((key) => series.values.get(key) ?? null),
+        borderColor: "#0f766e",
+        backgroundColor: "rgba(15, 118, 110, 0.12)",
+        borderWidth: 2.5,
+        pointRadius: (ctx) => ctx.dataIndex === Number(healthView.state.timelineIndex || 0) ? 5 : 2,
+        pointHoverRadius: 6,
+        pointBackgroundColor: (ctx) => ctx.dataIndex === Number(healthView.state.timelineIndex || 0) ? "#dc2626" : "#0f766e",
+        tension: 0.25,
+        spanGaps: true,
+        fill: true,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${townName}: ${Number.isFinite(ctx.parsed.y) ? ctx.parsed.y.toFixed(0) : "—"}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: {
+            autoSkip: true,
+            maxRotation: 0,
+            maxTicksLimit: 9,
+          },
+          grid: { display: false },
+        },
+        y: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: metric?.label || "健康指數",
+          },
+          ticks: { precision: 0 },
+        },
+      },
+    },
+    plugins: [cursorPlugin],
+  });
 }
 
 function renderHealthTimelineFrame() {
@@ -8196,6 +8482,9 @@ function renderHealthTimelineFrame() {
   if (healthView.dom.dataTime) {
     healthView.dom.dataTime.textContent = label;
   }
+  if (healthView.state.timelineChart) {
+    healthView.state.timelineChart.update("none");
+  }
   const windowHours = Number(healthView.dom.window?.value || 72);
   setRankingStatus(healthView, entries.length ? `時間軸 ${label}：${entries.length} 筆警示鄉鎮（${windowHours}小時）` : `時間軸 ${label}：目前無警示鄉鎮（${windowHours}小時）`);
 }
@@ -8213,9 +8502,10 @@ async function loadHealthData() {
     const data = await fetchCwaDataset(datasetId);
     const locations = extractHealthLocations(data);
     if (mode === "timeline") {
-      const { timelineKeys, timelineEntries } = buildHealthTimeline(locations, metricKey, windowHours);
+      const { timelineKeys, timelineEntries, timelineSeries } = buildHealthTimeline(locations, metricKey, windowHours);
       healthView.state.timelineKeys = timelineKeys;
       healthView.state.timelineEntries = timelineEntries;
+      healthView.state.timelineSeries = timelineSeries;
       healthView.state.timelineIndex = 0;
       if (healthView.dom.timeline) {
         healthView.dom.timeline.min = "0";
@@ -8223,6 +8513,8 @@ async function loadHealthData() {
         healthView.dom.timeline.step = "1";
         healthView.dom.timeline.value = "0";
       }
+      syncHealthTimelineTownOptions();
+      renderHealthTimelineChart(metricKey);
       renderHealthTimelineFrame();
       setHealthDataSource(metricKey);
       updateHealthTimelinePlaybackButton();
@@ -8231,6 +8523,8 @@ async function loadHealthData() {
       healthView.state.entries = entries;
       healthView.state.timelineKeys = [];
       healthView.state.timelineEntries = new Map();
+      healthView.state.timelineSeries = new Map();
+      destroyHealthTimelineChart();
       await renderRanking(entries, metricKey, healthView);
       const latest = formatObsTime(extractHealthIssueTime(data)) || extractHealthIssueTime(data) || "";
       healthView.dom.dataTime.textContent = latest;
@@ -9237,11 +9531,21 @@ function renderMarineInfo() {
   
   const { dates } = data;
   const getTides = (type, d) => (d && loc.days[d]?.[type]?.length) ? loc.days[d][type].join("<br><br>") : "--";
+  const currentTidePoint = getMarineCurrentTidePoint(loc.chartData || []);
+  const currentTideValue = currentTidePoint ? `${Number(currentTidePoint.y).toFixed(0)} cm` : "—";
+  const currentTideTime = currentTidePoint ? `${currentTidePoint.dateLabel} ${currentTidePoint.timeLabel}` : "—";
   
   let html = `
-    <div style="margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+    <div class="marine-detail-header">
       <h3 style="margin: 0; font-size: 1.1rem; color: var(--text);">${sanitizeText(loc.name)} 潮汐預報</h3>
-      <button class="ghost" id="marineClearBtn">返回總表</button>
+      <div class="marine-detail-actions">
+        <div class="marine-current-tide">
+          <span>目前潮位</span>
+          <strong>${sanitizeText(currentTideValue)}</strong>
+          <small>${sanitizeText(currentTideTime)}</small>
+        </div>
+        <button class="ghost" id="marineClearBtn">返回總表</button>
+      </div>
     </div>
     <div class="chart-shell" style="height: 250px; margin-bottom: 15px;">
       <canvas id="marineChartCanvas"></canvas>
@@ -9294,45 +9598,52 @@ function renderMarineInfo() {
       marineState.chart.destroy();
     }
     const chartPoints = buildMarineTideChartPoints(loc.chartData || []);
-    const labels = buildMarineTideChartLabels(chartPoints);
-    const data = chartPoints.map(p => p.y);
-    const pointColors = chartPoints.map(p => p.isNow ? "#16a34a" : p.type === "滿潮" ? "#ef4444" : "#3b82f6");
-    const pointRadii = chartPoints.map(p => p.isNow ? 6 : 4);
-    const pointHoverRadii = chartPoints.map(p => p.isNow ? 8 : 6);
+    const currentPoint = getMarineCurrentTidePoint(loc.chartData || []);
+    const pointColors = chartPoints.map((point) => point.type === "滿潮" ? "#ef4444" : "#3b82f6");
+    const timestamps = chartPoints.map((point) => point.timestamp).filter(Number.isFinite);
 
     marineState.chart = new Chart(ctx, {
       type: "line",
       data: {
-        labels: labels,
-        datasets: [{
-          label: "潮高",
-          data: data,
-          borderColor: "#94a3b8",
-          backgroundColor: "transparent",
-          pointBackgroundColor: pointColors,
-          pointBorderColor: pointColors,
-          pointBorderWidth: chartPoints.map(p => p.isNow ? 2 : 1),
-          pointRadius: pointRadii,
-          pointHoverRadius: pointHoverRadii,
-          tension: 0.3,
-          fill: false
-        }]
+        datasets: [
+          {
+            label: "潮高",
+            role: "tide-line",
+            data: chartPoints.map((point) => ({
+              x: point.timestamp,
+              y: point.y,
+              tideType: point.type,
+              timeLabel: point.timeLabel,
+              dateLabel: point.dateLabel,
+            })),
+            borderColor: "#94a3b8",
+            backgroundColor: "transparent",
+            pointBackgroundColor: pointColors,
+            pointBorderColor: "#ffffff",
+            pointBorderWidth: 1.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.3,
+            fill: false,
+          },
+        ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        parsing: false,
+        interaction: { mode: "nearest", intersect: false },
         plugins: {
           legend: { display: false },
           tooltip: {
             callbacks: {
               title: (context) => {
-                const pt = chartPoints[context[0].dataIndex];
+                const pt = context[0]?.raw;
                 return `${pt.dateLabel || ""} ${pt.timeLabel || ""}`.trim();
               },
               label: (context) => {
-                const pt = chartPoints[context.dataIndex];
-                const unit = Number.isFinite(Number(pt.y)) ? `${Number(pt.y).toFixed(1)}` : pt.y;
-                return `${pt.type}: ${unit}`;
+                const pt = context.raw;
+                return `${pt.tideType}: ${Number(context.parsed.y).toFixed(0)} cm`;
               }
             }
           }
@@ -9344,18 +9655,24 @@ function renderMarineInfo() {
             title: { display: true, text: "潮高" }
           },
           x: {
+            type: "linear",
+            min: timestamps.length ? Math.min(...timestamps) : undefined,
+            max: timestamps.length ? Math.max(...timestamps) : undefined,
             title: { display: false },
             ticks: {
-              autoSkip: false,
               maxRotation: 0,
+              minRotation: 0,
+              maxTicksLimit: 9,
               callback: function(value) {
-                const label = this.getLabelForValue(value);
-                return Array.isArray(label) ? label : String(label || "");
+                const date = new Date(Number(value));
+                if (Number.isNaN(date.getTime())) return "";
+                return [`${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`, `${date.getMonth() + 1}/${date.getDate()}`];
               }
             }
           }
         }
-      }
+      },
+      plugins: [createMarineCurrentTideMarkerPlugin(currentPoint, "tide-line")],
     });
   }
 }
@@ -9423,8 +9740,8 @@ function getMarinePreviousDayChartPoint(history, locationName, now = new Date())
   return normalizeMarineHistoryPoint(rawPoint);
 }
 
-function buildMarineTideChartPoints(points, now = new Date()) {
-  const source = (points || [])
+function buildMarineTideChartPoints(points) {
+  return (points || [])
     .filter((point) => Number.isFinite(point?.timestamp) && Number.isFinite(Number(point?.y)))
     .map((point) => ({
       ...point,
@@ -9433,18 +9750,16 @@ function buildMarineTideChartPoints(points, now = new Date()) {
       timeLabel: point.timeLabel || formatMarineChartTime(point.timestamp),
     }))
     .sort((a, b) => a.timestamp - b.timestamp);
-  if (!source.length) return [];
+}
+
+function getMarineCurrentTidePoint(points, now = new Date()) {
+  const source = buildMarineTideChartPoints(points);
+  if (!source.length) return null;
 
   const nowMs = now.getTime();
-  if (!Number.isFinite(nowMs)) return source;
+  if (!Number.isFinite(nowMs)) return null;
   const first = source[0];
   const last = source[source.length - 1];
-
-  const exactIndex = source.findIndex((point) => Math.abs(point.timestamp - nowMs) < 60 * 1000);
-  if (exactIndex >= 0) {
-    source[exactIndex] = { ...source[exactIndex], type: "現在", dateLabel: formatMarineChartDate(nowMs), timeLabel: formatMarineChartTime(nowMs), isNow: true };
-    return source;
-  }
 
   let previous = first;
   let next = last;
@@ -9473,7 +9788,7 @@ function buildMarineTideChartPoints(points, now = new Date()) {
     timeLabel: formatMarineChartTime(nowMs),
     isNow: true,
   };
-  return [...source, nowPoint].sort((a, b) => a.timestamp - b.timestamp);
+  return nowPoint;
 }
 
 function buildMarineTideChartLabels(points) {
@@ -9485,6 +9800,221 @@ function buildMarineTideChartLabels(points) {
     if (showDate) seenDates.add(dateLabel);
     return [timeLabel, showDate ? dateLabel : ""];
   });
+}
+
+function createMarineCurrentTideMarkerPlugin(currentPoint, lineRole) {
+  return {
+    id: "marineCurrentTideMarker",
+    afterDatasetsDraw(chart) {
+      if (!currentPoint || !Number.isFinite(currentPoint.timestamp)) return;
+      const datasetIndex = chart.data.datasets.findIndex((dataset) => dataset.role === lineRole);
+      if (datasetIndex < 0) return;
+      const line = chart.getDatasetMeta(datasetIndex)?.dataset;
+      const x = chart.scales.x?.getPixelForValue(currentPoint.timestamp);
+      if (!line || !Number.isFinite(x) || x < chart.chartArea.left || x > chart.chartArea.right) return;
+      const interpolated = line.interpolate({ x }, "x");
+      const position = Array.isArray(interpolated) ? interpolated[0] : interpolated;
+      if (!position || !Number.isFinite(position.y)) return;
+
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, position.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#16a34a";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+}
+
+function renderMarineTideLineChart(canvas, locations, stateKey) {
+  destroyMarineChart(stateKey);
+  if (!canvas || typeof Chart === "undefined" || !Array.isArray(locations) || !locations.length) return false;
+
+  const pointSeries = locations
+    .map((location) => buildMarineTideChartPoints(location.chartData || []))
+    .filter((points) => points.length);
+  if (!pointSeries.length) return false;
+
+  const anchorPoints = pointSeries.reduce((longest, points) => points.length > longest.length ? points : longest, []);
+  const getValueAtTime = (points, timestamp) => {
+    const exact = points.find((point) => point.timestamp === timestamp);
+    if (exact) return exact.y;
+    if (timestamp <= points[0].timestamp) return points[0].y;
+    if (timestamp >= points[points.length - 1].timestamp) return points[points.length - 1].y;
+    for (let i = 1; i < points.length; i += 1) {
+      const next = points[i];
+      if (next.timestamp < timestamp) continue;
+      const previous = points[i - 1];
+      const span = next.timestamp - previous.timestamp;
+      if (span <= 0) return previous.y;
+      return previous.y + (next.y - previous.y) * ((timestamp - previous.timestamp) / span);
+    }
+    return null;
+  };
+
+  const aggregatePoints = anchorPoints.map((anchor) => {
+    const values = pointSeries
+      .map((points) => getValueAtTime(points, anchor.timestamp))
+      .filter(Number.isFinite);
+    const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+    return {
+      x: anchor.timestamp,
+      y: average,
+      min: Math.min(...values),
+      max: Math.max(...values),
+      tideType: anchor.type,
+      timeLabel: anchor.timeLabel,
+      dateLabel: anchor.dateLabel,
+    };
+  }).filter((point) => Number.isFinite(point.y));
+  if (!aggregatePoints.length) return false;
+
+  const now = new Date();
+  const currentValues = pointSeries
+    .map((points) => getValueAtTime(points, now.getTime()))
+    .filter(Number.isFinite);
+  const currentPoint = currentValues.length ? {
+    x: now.getTime(),
+    y: currentValues.reduce((sum, value) => sum + value, 0) / currentValues.length,
+    tideType: "現在",
+    timeLabel: formatMarineChartTime(now.getTime()),
+    dateLabel: formatMarineChartDate(now.getTime()),
+    isNow: true,
+  } : null;
+  const rangeLowData = aggregatePoints.map((point) => ({ x: point.x, y: point.min }));
+  const rangeHighData = aggregatePoints.map((point) => ({ x: point.x, y: point.max }));
+  const pointColors = aggregatePoints.map((point) => point.tideType === "滿潮" ? "#ef4444" : "#3b82f6");
+  const datasets = [
+    {
+      label: "範圍下限",
+      role: "range-low",
+      data: rangeLowData,
+      borderColor: "transparent",
+      backgroundColor: "transparent",
+      pointRadius: 0,
+      borderWidth: 0,
+      tension: 0.3,
+      fill: false,
+    },
+    {
+      label: "各地潮位範圍",
+      role: "range-high",
+      data: rangeHighData,
+      borderColor: "rgba(13, 148, 136, 0.2)",
+      backgroundColor: "rgba(13, 148, 136, 0.16)",
+      pointRadius: 0,
+      borderWidth: 1,
+      tension: 0.3,
+      fill: "-1",
+    },
+    {
+      label: "彰化沿海平均潮位",
+      role: "average",
+      data: aggregatePoints,
+      borderColor: "#0f766e",
+      backgroundColor: "#0f766e",
+      pointBackgroundColor: pointColors,
+      pointBorderColor: "#ffffff",
+      pointBorderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      borderWidth: 3,
+      tension: 0.3,
+      spanGaps: false,
+      fill: false,
+    },
+  ];
+
+  const values = aggregatePoints.flatMap((point) => [point.min, point.max]).filter(Number.isFinite);
+  const timestamps = aggregatePoints.map((point) => point.x).filter(Number.isFinite);
+  if (!values.length || !timestamps.length) return false;
+
+  const stepSize = 50;
+  let axisMin = Math.floor(Math.min(...values) / stepSize) * stepSize - stepSize;
+  let axisMax = Math.ceil(Math.max(...values) / stepSize) * stepSize + stepSize;
+  axisMin = Math.min(axisMin, 0);
+  axisMax = Math.max(axisMax, 0);
+
+  marineState[stateKey] = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: { datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      parsing: false,
+      interaction: { mode: "nearest", intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: "top",
+          labels: {
+            filter: (item, data) => {
+              const role = data.datasets[item.datasetIndex]?.role;
+              return role !== "range-low";
+            },
+            usePointStyle: true,
+            pointStyle: "line",
+          },
+        },
+        tooltip: {
+          filter: (item) => item.dataset.role !== "range-low",
+          callbacks: {
+            title: (context) => {
+              const raw = context[0]?.raw;
+              const point = aggregatePoints.find((item) => item.x === raw?.x);
+              return `${point?.dateLabel || ""} ${point?.timeLabel || ""}`.trim();
+            },
+            label: (context) => {
+              const point = aggregatePoints.find((item) => item.x === context.raw?.x);
+              if (context.dataset.role === "range-high") {
+                return `各地範圍: ${point.min.toFixed(0)} 至 ${point.max.toFixed(0)} cm`;
+              }
+              const type = point.tideType || "潮位";
+              return `${type}: ${point.y.toFixed(0)} cm`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: "linear",
+          min: Math.min(...timestamps),
+          max: Math.max(...timestamps),
+          title: {
+            display: true,
+            text: "時間",
+          },
+          ticks: {
+            maxRotation: 0,
+            minRotation: 0,
+            maxTicksLimit: 9,
+            callback: (value) => {
+              const date = new Date(Number(value));
+              if (Number.isNaN(date.getTime())) return "";
+              return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+            },
+          },
+        },
+        y: {
+          min: axisMin,
+          max: axisMax,
+          title: {
+            display: true,
+            text: "潮高（cm）",
+          },
+          ticks: {
+            stepSize,
+          },
+        },
+      },
+    },
+    plugins: [createMarineCurrentTideMarkerPlugin(currentPoint ? { timestamp: currentPoint.x } : null, "average")],
+  });
+  return true;
 }
 
 function renderMarineTownMetricInfo(townName, metricKey) {
@@ -9653,7 +10183,7 @@ function renderMarineForecastTable(forecastByTown) {
 }
 
 const MARINE_METRIC_CONFIGS = {
-  tide: { label: "潮汐", source: "F-A0021-001" },
+  tide: { label: "潮汐", unit: "cm", source: "F-A0021-001" },
   windSpeed: { label: "風速", unit: "m/s", source: MARINE_FORECAST_DATASET },
   windScale: { label: "風級", source: `${MARINE_FORECAST_DATASET}（依風速換算蒲福風級）` },
   waveHeight: { label: "浪高", unit: "m", source: MARINE_FORECAST_DATASET },
@@ -10135,13 +10665,17 @@ function renderMarineData(parsed) {
     renderMarineForecastMetricData(marineState.activeMetric);
     return;
   }
-  if (dom.marineMetricChartWrap) dom.marineMetricChartWrap.hidden = true;
   destroyMarineChart("metricChart");
   destroyMarineChart("detailMetricChart");
 
   const { dates } = parsed;
   const selectedTowns = getSelectedMarineTownKeys();
   const locations = (parsed.locations || []).filter((loc) => selectedTowns.some((town) => loc.name?.includes(town)));
+  const showMainChart = !marineState.selectedTownName && locations.length > 0;
+  const chartRendered = showMainChart
+    ? renderMarineTideLineChart(dom.marineMetricChart, locations, "metricChart")
+    : false;
+  if (dom.marineMetricChartWrap) dom.marineMetricChartWrap.hidden = !chartRendered;
   
   if (dom.marineDate1) dom.marineDate1.textContent = dates[0] || "6/7";
   if (dom.marineDate2) dom.marineDate2.textContent = dates[1] || "6/8";

@@ -513,6 +513,18 @@
         <div class="slider">
           <input type="range" id="healthTimeline" min="0" max="0" step="1" value="0" />
         </div>
+        <div class="health-timeline-chart">
+          <div class="health-timeline-chart-header">
+            <strong id="healthTimelineChartTitle">指數時間序列</strong>
+            <label for="healthTimelineTown">
+              鄉鎮
+              <select id="healthTimelineTown"></select>
+            </label>
+          </div>
+          <div class="health-timeline-chart-canvas">
+            <canvas id="healthTimelineChart"></canvas>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -692,6 +704,15 @@
         </div>
         <div class="slider">
           <input type="range" id="industryWeatherTimeline" min="0" max="0" step="1" value="0" />
+        </div>
+        <div class="industry-timeline-chart">
+          <div class="industry-timeline-chart-header">
+            <strong>THI 與溫度時間序列</strong>
+            <span id="industryWeatherChartTown">--</span>
+          </div>
+          <div class="industry-timeline-chart-canvas">
+            <canvas id="industryWeatherChart"></canvas>
+          </div>
         </div>
       </div>
     </section>
