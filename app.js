@@ -9598,13 +9598,22 @@ function renderMarineInfo() {
       marineState.chart.destroy();
     }
     const chartPoints = buildMarineTideChartPoints(loc.chartData || []);
+<<<<<<< Updated upstream
     const currentPoint = getMarineCurrentTidePoint(loc.chartData || []);
     const pointColors = chartPoints.map((point) => point.type === "滿潮" ? "#ef4444" : "#3b82f6");
     const timestamps = chartPoints.map((point) => point.timestamp).filter(Number.isFinite);
+=======
+    const data = chartPoints.map(p => ({ x: p.timestamp, y: p.y }));
+    const pointColors = chartPoints.map(p => p.isNow ? "#16a34a" : p.type === "滿潮" ? "#ef4444" : "#3b82f6");
+    const pointRadii = chartPoints.map(p => p.isNow ? 6 : 4);
+    const pointHoverRadii = chartPoints.map(p => p.isNow ? 8 : 6);
+    const chartRange = getMarineTideChartRange(chartPoints);
+>>>>>>> Stashed changes
 
     marineState.chart = new Chart(ctx, {
       type: "line",
       data: {
+<<<<<<< Updated upstream
         datasets: [
           {
             label: "潮高",
@@ -9627,6 +9636,21 @@ function renderMarineInfo() {
             fill: false,
           },
         ],
+=======
+        datasets: [{
+          label: "潮高",
+          data: data,
+          borderColor: "#94a3b8",
+          backgroundColor: "transparent",
+          pointBackgroundColor: pointColors,
+          pointBorderColor: pointColors,
+          pointBorderWidth: chartPoints.map(p => p.isNow ? 2 : 1),
+          pointRadius: pointRadii,
+          pointHoverRadius: pointHoverRadii,
+          tension: 0.3,
+          fill: false
+        }]
+>>>>>>> Stashed changes
       },
       options: {
         responsive: true,
@@ -9656,17 +9680,34 @@ function renderMarineInfo() {
           },
           x: {
             type: "linear",
+<<<<<<< Updated upstream
             min: timestamps.length ? Math.min(...timestamps) : undefined,
             max: timestamps.length ? Math.max(...timestamps) : undefined,
             title: { display: false },
             ticks: {
+=======
+            min: chartRange.start,
+            max: chartRange.end,
+            title: { display: false },
+            ticks: {
+              autoSkip: false,
+              stepSize: 6 * 60 * 60 * 1000,
+>>>>>>> Stashed changes
               maxRotation: 0,
               minRotation: 0,
               maxTicksLimit: 9,
               callback: function(value) {
                 const date = new Date(Number(value));
                 if (Number.isNaN(date.getTime())) return "";
+<<<<<<< Updated upstream
                 return [`${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`, `${date.getMonth() + 1}/${date.getDate()}`];
+=======
+                const hour = String(date.getHours()).padStart(2, "0");
+                if (date.getHours() === 0) {
+                  return [hour, `${date.getMonth() + 1}/${date.getDate()}`];
+                }
+                return hour;
+>>>>>>> Stashed changes
               }
             }
           }
@@ -9687,6 +9728,15 @@ function formatMarineChartTime(timestamp) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "";
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function getMarineTideChartRange(_points, now = new Date()) {
+  const dateKey = getTaipeiDateKey(now);
+  const start = Date.parse(`${dateKey}T00:00:00+08:00`);
+  return {
+    start,
+    end: start + 60 * 60 * 60 * 1000,
+  };
 }
 
 function getTaipeiDateKey(date = new Date()) {
@@ -10582,7 +10632,7 @@ function parseMarineData(payload, tideHistory = null) {
   }
   const nowMs = d.getTime();
   const chartStartMs = Number.isFinite(todayStartMs) ? todayStartMs : nowMs;
-  const future48hMs = nowMs + 48 * 60 * 60 * 1000;
+  const chartEndMs = chartStartMs + 60 * 60 * 60 * 1000;
 
   forecasts.forEach(forecast => {
     const loc = forecast.Location;
@@ -10626,7 +10676,9 @@ function parseMarineData(payload, tideHistory = null) {
               const hr = String(dateObj.getHours()).padStart(2, '0');
               const mn = String(dateObj.getMinutes()).padStart(2, '0');
                   const ptMs = dateObj.getTime();
-                  if (ptMs >= chartStartMs && ptMs <= future48hMs) {
+                  // Keep the adjacent events outside the visible window so the
+                  // smooth tide curve reaches both fixed chart boundaries.
+                  if (ptMs <= chartEndMs + 18 * 60 * 60 * 1000) {
                     chartData.push({ x: [`${hr}:${mn}`, `${mm}/${dd}`], y: num, type: type, timestamp: ptMs, timeLabel: `${hr}:${mn}`, dateLabel: `${mm}/${dd}` });
                   }
 
