@@ -3548,8 +3548,7 @@ function bindHealthViewEvents() {
     renderHealthTimelineFrame();
   });
   healthView.dom.timelineTown?.addEventListener("change", () => {
-    healthView.state.timelineTown = healthView.dom.timelineTown.value || "";
-    renderHealthTimelineChart(healthView.dom.metric?.value);
+    selectHealthTimelineTown(healthView.dom.timelineTown.value, { focusMap: true });
   });
   healthView.dom.playBtn?.addEventListener("click", toggleHealthTimelinePlayback);
   healthView.dom.valueHeader?.addEventListener("click", () => {
@@ -6589,11 +6588,12 @@ function renderRankingMap(entries, metricKey, view) {
     style: (feature) => {
       const key = getAreaKeyFromFeature(feature, view);
       const best = areaStats.get(key);
+      const selected = isHealthView && key === view.state.timelineTown;
       return {
-        color: "#2b3a55",
-        weight: 1,
-        fillOpacity: isHealthView && best ? 0.45 : 0,
-        fillColor: isHealthView && best ? getMetricColor(metricKey, metric, best.value) : "transparent",
+        color: selected ? "#0f766e" : "#2b3a55",
+        weight: selected ? 3 : 1,
+        fillOpacity: isHealthView && best ? (selected ? 0.62 : 0.45) : selected ? 0.18 : 0,
+        fillColor: isHealthView && best ? getMetricColor(metricKey, metric, best.value) : selected ? "#5eead4" : "transparent",
       };
     },
     onEachFeature: (feature, layer) => {
@@ -6609,6 +6609,10 @@ function renderRankingMap(entries, metricKey, view) {
         },
         mouseout: (e) => {
           view.state.townLayer.resetStyle(e.target);
+        },
+        click: () => {
+          if (!isHealthView || !view.state.timelineSeries?.has(key)) return;
+          selectHealthTimelineTown(key);
         },
       });
     },
@@ -6733,7 +6737,8 @@ function renderRankingTable(entries, metricKey, view) {
     const areaText = view.showTownColumn ? entry.county || "—" : entry.town || "—";
     const townText = view.showTownColumn ? entry.town || "—" : null;
     const alertText = view.key === "disaster" ? formatDisasterLevel(metricKey, entry.value) : view.key === "health" ? formatHealthWarningText(entry) : null;
-    return `<tr data-rank-idx="${start + idx}" style="--row-hover:${rowHover};">
+    const selected = view.key === "health" && getAreaKey(entry, view) === view.state.timelineTown;
+    return `<tr data-rank-idx="${start + idx}" class="${selected ? "ranking-row--active" : ""}" style="--row-hover:${rowHover};">
       <td>${rank}</td>
       <td>${sanitizeText(areaText)}</td>
       ${view.showTownColumn ? `<td>${sanitizeText(townText)}</td>` : ""}
@@ -6749,6 +6754,13 @@ function renderRankingTable(entries, metricKey, view) {
   view.dom.tableBody.querySelectorAll("tr").forEach((row) => {
     row.addEventListener("click", () => {
       const globalIdx = Number(row.dataset.rankIdx);
+      if (view.key === "health") {
+        const entry = sorted[globalIdx];
+        if (entry?.town) {
+          selectHealthTimelineTown(entry.town, { focusMap: true });
+          return;
+        }
+      }
       highlightRankingRow(globalIdx, true, view);
     });
   });
@@ -8373,6 +8385,32 @@ function syncHealthTimelineTownOptions() {
   select.innerHTML = towns.map((town) => `<option value="${sanitizeText(town)}">${sanitizeText(town)}</option>`).join("");
   select.value = healthView.state.timelineTown;
   select.disabled = towns.length === 0;
+}
+
+function focusHealthTimelineTownOnMap(townName) {
+  const map = healthView.state.map;
+  const townLayer = healthView.state.townLayer;
+  if (!map || !townLayer || !townName) return;
+  townLayer.eachLayer((layer) => {
+    if (getAreaKeyFromFeature(layer.feature, healthView) !== townName || typeof layer.getBounds !== "function") return;
+    const bounds = layer.getBounds();
+    if (bounds?.isValid()) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 11 });
+  });
+}
+
+function selectHealthTimelineTown(townName, options = {}) {
+  const normalizedTown = normalizeAreaName(townName, healthView);
+  if (!normalizedTown || !healthView.state.timelineSeries.has(normalizedTown)) return;
+
+  healthView.state.timelineTown = normalizedTown;
+  if (healthView.dom.timelineTown) healthView.dom.timelineTown.value = normalizedTown;
+
+  const metricKey = healthView.dom.metric?.value;
+  renderHealthTimelineChart(metricKey);
+  renderRankingMap(healthView.state.entries, metricKey, healthView);
+  renderRankingTable(healthView.state.entries, metricKey, healthView);
+
+  if (options.focusMap) focusHealthTimelineTownOnMap(normalizedTown);
 }
 
 function renderHealthTimelineChart(metricKey) {
