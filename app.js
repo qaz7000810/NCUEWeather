@@ -633,6 +633,13 @@ const rankingMetrics = {
     direction: null,
     colorScale: "humidity",
   },
+  visibility: {
+    label: "能見度",
+    unit: "km",
+    value: (station) => readVisibilityKm(station),
+    direction: null,
+    colorScale: "visibility",
+  },
   wind: {
     label: "平均風速",
     unit: "m/s",
@@ -786,7 +793,7 @@ const rankingMetrics = {
   },
 };
 
-const rankingMetricKeys = ["temp", "apparent", "tempDailyLow", "tempDailyHigh", "tempHighLow", "humidity", "wind", "gust", "rain", "rain3hr", "rain24hr", "dailyRain", "lightning", "thi", "aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"];
+const rankingMetricKeys = ["temp", "apparent", "tempDailyLow", "tempDailyHigh", "tempHighLow", "humidity", "visibility", "wind", "gust", "rain", "rain3hr", "rain24hr", "dailyRain", "lightning", "thi", "aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"];
 const taiwanMetricKeys = [...rankingMetricKeys];
 
 const disasterMetricKeys = ["temp", "apparent", "tempDailyLow", "tempDailyHigh", "dailyTempDiff", "humidity", "wind", "gust", "rain", "rain3hr", "rain24hr", "dailyRain", "lightning", "aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"];
@@ -799,6 +806,7 @@ const compactMetricLabels = {
   tempHighLow: "日溫差",
   dailyTempDiff: "日溫差",
   humidity: "相對濕度",
+  visibility: "能見度",
   wind: "平均風",
   gust: "陣風",
   rain: "雨量(1h)",
@@ -2608,6 +2616,17 @@ function readWeatherElement(station, key) {
   return node;
 }
 
+function readVisibilityKm(station) {
+  const raw = readWeatherElement(station, "VisibilityDescription");
+  if (raw == null) return null;
+  const text = String(raw).trim();
+  const match = text.match(/\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const value = normalizeObservationNumber(match[0], { min: 0, max: 100 });
+  if (!Number.isFinite(value)) return null;
+  return /^\s*>/.test(text) ? value + 0.001 : value;
+}
+
 function readWeatherNested(station, path) {
   const el =
     station?.WeatherElement ||
@@ -3225,7 +3244,8 @@ const metricCategories = [
   { id: "temp", label: "溫度", keys: ["temp", "apparent", "tempDailyLow", "tempDailyHigh", "tempHighLow", "dailyTempDiff", "thi"] },
   { id: "rain_hum", label: "降雨&溼度", keys: ["humidity", "rain", "rain3hr", "rain24hr", "dailyRain", "lightning"] },
   { id: "wind", label: "風", keys: ["wind", "gust"] },
-  { id: "air", label: "空品", keys: ["aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"] }
+  { id: "air", label: "空品", keys: ["aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"] },
+  { id: "visibility", label: "能見度", keys: ["visibility"] }
 ];
 
 function renderMetricButtonList(selectEl, metricKeys) {
@@ -6930,6 +6950,9 @@ function formatRankingEntryValue(metricKey, entry, metric) {
 
 function formatRankingValue(metricKey, value, unit) {
   if (!isValidObservation(value)) return "—";
+  if (metricKey === "visibility") {
+    return value > 30 ? `>30${unit}` : `${Number(value).toFixed(1)}${unit}`;
+  }
   if (metricKey === "lightning") {
     const suffix = unit ? unit : "";
     return `${Number(value).toFixed(0)}${suffix}`;
@@ -7050,6 +7073,8 @@ function getMetricColor(metricKey, metric, value) {
       return windColor(value);
     case "humidity":
       return gradientColor(value, 30, 100, ["#dbeafe", "#60a5fa", "#1d4ed8"]);
+    case "visibility":
+      return gradientColor(value, 0, 30, ["#b91c1c", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#2563eb"]);
     case "rain":
       return rainColor(metricKey, value);
     case "thi":
@@ -7573,6 +7598,22 @@ function buildColorbarConfig(metricKey, metric) {
         { label: "70-79", color: "#60a5fa" },
         { label: "80-89", color: "#3b82f6" },
         { label: "90+", color: "#1d4ed8" },
+      ],
+    };
+  }
+  if (metric.colorScale === "visibility") {
+    return {
+      title: `${metric.label} (${metric.unit})`,
+      stops: ["#b91c1c", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#2563eb"],
+      ticks: ["0", "1", "5", "10", "20", "30+"],
+      tickPositions: [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6],
+      legend: [
+        { label: "<1 km", color: "#b91c1c" },
+        { label: "1-4.9 km", color: "#f97316" },
+        { label: "5-9.9 km", color: "#facc15" },
+        { label: "10-19.9 km", color: "#22c55e" },
+        { label: "20-29.9 km", color: "#06b6d4" },
+        { label: "30+ km", color: "#2563eb" },
       ],
     };
   }
