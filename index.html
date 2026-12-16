@@ -11,14 +11,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="./weather-cards.css" />
+  <link rel='stylesheet' href='./site-theme.css' />
 </head>
 <body>
   <header class="header">
     <div>
-      <h1>彰化縣即時氣象與空品</h1>
+      <div class="brand"><img src="./brand-avatar.jpg" width="64" height="64" alt=""><div><strong>大佛看天氣</strong><h1>彰化縣即時氣象與空品</h1></div></div>
       <p class="eyebrow">資料來源：氣象署、環境部開放資料</p>
       <p class="eyebrow">建置團隊：彰化師大地理學系</p>
-      <div class="visit-counter" id="visitCounter">
+    </div>
+    <div class="visit-counter" id="visitCounter">
         <div class="visit-item">
           <span class="visit-label">總瀏覽</span>
           <strong id="visitTotal">--</strong>
@@ -28,21 +31,23 @@
           <strong id="visitToday">--</strong>
         </div>
         <div class="visit-status" id="visitStatus">計數載入中…</div>
-      </div>
     </div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab-target="realtime">即時天氣</button>
-    <button class="tab-btn" data-tab-target="changhua-alerts">即時預警</button>
-    <button class="tab-btn" data-tab-target="rankings">彰化氣象</button>
-    <button class="tab-btn" data-tab-target="taiwan-rankings">台灣氣象</button>
-    <button class="tab-btn" data-tab-target="disaster">防災氣象</button>
-    <button class="tab-btn" data-tab-target="town-forecast">鄉鎮預報</button>
-    <button class="tab-btn" data-tab-target="health">健康氣象</button>
-    <button class="tab-btn" data-tab-target="industry-weather">產業氣象</button>
-    <button class="tab-btn" data-tab-target="marine">海象資料</button>
-    <!-- <button class="tab-btn" data-tab-target="historical">歷史資料</button> -->
+  <nav class="tabs" aria-label="氣象功能">
+    <div class="main-tabs">
+      <button class="tab-btn active" data-tab-target="realtime"><span>即時</span>天氣</button>
+      <button class="tab-btn" data-tab-target="changhua-alerts"><span>即時</span>預警</button>
+      <button class="tab-btn" data-tab-target="town-forecast"><span>鄉鎮</span>預報</button>
+      <button class="tab-btn" data-tab-target="industry-weather">產業<span>氣象</span></button>
+      <button class="tab-btn" data-tab-target="marine">海象<span>資料</span></button>
+    </div>
+    <div class="extra-tabs">
+      <button class="tab-btn" data-tab-target="rankings">彰化氣象</button>
+      <button class="tab-btn" data-tab-target="taiwan-rankings">台灣氣象</button>
+      <button class="tab-btn" data-tab-target="disaster">防災氣象</button>
+      <button class="tab-btn" data-tab-target="health">健康氣象</button>
+    </div>
   </nav>
 
   <main class="tab-panel active" data-tab="realtime">
@@ -106,6 +111,27 @@
         <div id="forecastSlots" class="forecast-cards"></div>
       </div>
     </section>
+
+    <section id="weatherCards" class="panel" aria-label="天氣圖卡" hidden>
+      <div class="wc-head">
+        <h3>天氣圖卡</h3>
+        <div id="wcNav" hidden>
+          <button class="ghost" type="button" id="wcPrev" aria-label="上一張圖卡">‹</button>
+          <span id="wcCount"></span>
+          <button class="ghost" type="button" id="wcNext" aria-label="下一張圖卡">›</button>
+        </div>
+      </div>
+      <p id="wcTitle" aria-live="polite"></p>
+      <button id="wcOpen" type="button" aria-label="放大查看天氣圖卡">
+        <img id="wcImage" alt="">
+        <span>放大查看</span>
+      </button>
+      <dialog id="wcDialog" aria-label="放大天氣圖卡">
+        <form method="dialog"><button class="ghost">關閉 ×</button></form>
+        <img id="wcLarge" alt="">
+      </dialog>
+    </section>
+    <script src="./weather-cards.js" defer></script>
 
     <section class="panel realtime-map-card">
       <div class="realtime-map-grid">
