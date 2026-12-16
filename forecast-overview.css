@@ -1,0 +1,45 @@
+﻿#forecastOverview { line-height: 1.55; min-width: 0; }
+.fo-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fo-head h2 { margin-right: auto; }
+#foTown { width: auto; }
+#foDays:not([hidden]), #foMetrics {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  background: #fff5bb;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  margin-top: 12px;
+}
+#foMetrics { grid-template-columns: repeat(6,minmax(0,1fr)); }
+#forecastOverview button[aria-pressed] {
+  background: transparent;
+  padding: 8px 2px;
+  min-height: 44px;
+  color: var(--muted);
+  border: none;
+  font-weight: 700;
+}
+#forecastOverview button[aria-pressed=true] { background: var(--sun); color: var(--text); }
+#foStatus { margin: 14px 0 8px; font-weight: 700; }
+#foBody small { color: var(--muted); display: block; font-size: 14px; }
+.fo-scroll { overflow-x: auto; display: flex; gap: 10px; padding: 4px 0 10px; scroll-snap-type: x proximity; }
+.fo-slot, .fo-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.fo-slot { flex: 0 0 132px; text-align: center; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; }
+.fo-slot strong { font-size: 21px; }
+.fo-slot b { white-space: pre-line; }
+.fo-icon { font: 28px/1.2 "Segoe UI Symbol",sans-serif; }
+.fo-box { margin: 12px 0; }
+.fo-box h3 { font-size: 18px; }
+.fo-scroll svg { flex: none; font: bold 12px system-ui,sans-serif; }
+.fo-health { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.fo-period { padding: 10px 0; border-top: 1px solid var(--border); margin-top: 8px; }
+.fo-copy { white-space: pre-line; overflow-wrap: anywhere; }
+#foBody a { color: #12628f; display: inline-block; padding: 8px 0; }
+#foBody iframe { width: 100%; border: 0; height: 540px; }
+#foBody summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+@media (max-width: 640px) {
+  #foMetrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .fo-head h2 { width: 100%; }
+  .fo-slot { flex-basis: 120px; }
+}

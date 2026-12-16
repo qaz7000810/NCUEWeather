@@ -62,3 +62,77 @@ header.header { align-items: center; flex-wrap: wrap; }
 @media (max-width: 640px) {
   .ranking-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep wide forecast tables scrollable inside their own cards. */
+.typhoon-live-list, .typhoon-live-item, .industry-layout > *, .marine-controls > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.typhoon-detail-grid dd { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .live-typhoon-layout, .industry-layout, .realtime-map-grid { grid-template-columns: minmax(0,1fr); }
+  .marine-controls .marine-town-bar, .marine-controls .marine-metric-bar {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 5px;
+  }
+  .marine-controls .marine-metric-bar { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .marine-controls button[data-marine-town], .marine-controls button[data-marine-metric] {
+    padding: 6px 0;
+    min-height: 42px;
+  }
+}
+
+/* Keep legacy content in the DOM for the existing map and chart handlers. */
+body:not(:has(#showLegacy:checked)) :is(
+  .realtime-card:has(#ncueObservation, #aqiObservation, #forecastSlots),
+  #townForecastTimelineTable .town-forecast-chart-wrap,
+  #townForecastTimelineTable .town-forecast-summary-strip,
+  #industryWeatherTimelineWrap .industry-timeline-chart,
+  #marineInfo .marine-current-tide,
+  #marineInfo .chart-shell,
+  #marineMetricDetailChartWrap
+) { display: none; }
+
+.legacy-options { display: flex; flex-wrap: wrap; gap: 0 20px; color: var(--muted); font-size: 14px; }
+body:not(:has(.tab-panel.active:is([data-tab="realtime"], [data-tab="town-forecast"], [data-tab="industry-weather"], [data-tab="marine"]))) .legacy-options .legacy-charts {
+  display: none;
+}
+.legacy-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.legacy-options input { flex: none; width: 17px; height: 17px; accent-color: #176a9d; }
+
+/* Only hide the older table panels. The new calendars and chart details stay available. */
+.marine-compare-hint { display: none; }
+body:not(:has(#showLegacyTables:checked)) :is(
+  .legacy-table-label,
+  .ranking-layout > .ranking-table,
+  .typhoon-forecast-wrap,
+  #industryWeatherSupplementPanel,
+  #townForecastTimelineTable table,
+  #marineContentLayout table
+) { display: none; }
+body:not(:has(#showLegacyTables:checked)) :is(.ranking-layout, #marineContentLayout) {
+  grid-template-columns: minmax(0,1fr);
+}
+body:not(:has(#showLegacyTables:checked)):not(:has(#showLegacy:checked)) :is(
+  [data-tab="town-forecast"] > .industry-supplement,
+  #marineContentLayout:not(.table-only) > aside,
+  #marineContentLayout.table-only:has(#marineMetricChartWrap[hidden])
+) { display: none; }
+body:not(:has(#showLegacyTables:checked)):not(:has(#showLegacy:checked))
+  .marine-compare-hint:has(+ .table-only #marineMetricChartWrap[hidden]) {
+  display: block;
+}
+body:not(:has(#showLegacyTables:checked)):has(#showLegacy:checked)
+  [data-tab="town-forecast"] > .industry-supplement:not(:has(.town-forecast-chart-wrap)) {
+  display: none;
+}
+body:not(:has(#showLegacyTables:checked)) #marineContentLayout:not(.table-only):not(:has(#marineChartCanvas)) > aside {
+  display: none;
+}

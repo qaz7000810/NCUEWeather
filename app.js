@@ -989,6 +989,17 @@ async function init() {
 }
 
 function bindTabs() {
+  for (const id of ["showLegacyTables", "showLegacy"]) {
+    document.getElementById(id)?.addEventListener("change", () => {
+      requestAnimationFrame(() => {
+        const active = document.querySelector(".tab-panel.active")?.dataset.tab;
+        const view = { rankings: rankingViews.changhua, "taiwan-rankings": rankingViews.taiwan,
+          "changhua-alerts": changhuaAlertView, disaster: disasterView, health: healthView }[active];
+        if (view) ensureRankingMapSized(view);
+        if (active === "marine") ensureMarineMapSized();
+      });
+    });
+  }
   dom.tabs.forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.tabTarget;
@@ -3737,21 +3748,26 @@ async function ensureTownForecastGeo() {
   return townForecastState.townGeo;
 }
 
+let forecastLoadVersion = 0;
 async function loadTownForecastData() {
+  const version = ++forecastLoadVersion;
   if (!dom.townForecastMap) return;
   const mode = getTownForecastMode();
   setTownForecastStatus(`讀取彰化鄉鎮預報（${mode.label}）...`);
   stopTownForecastPlayback();
   try {
     await ensureTownForecastGeo();
+    if (version !== forecastLoadVersion) return;
     if (mode.key === "qpesums") {
-      await loadTownForecastQpesumsMode(mode);
+      await loadTownForecastQpesumsMode(mode, version);
+      if (version !== forecastLoadVersion) return;
       return;
     }
     const [forecastPayload, qpesumsPayload] = await Promise.allSettled([
       fetchTownForecastDataset(mode),
       fetchQpesumsForecastDataset(),
     ]);
+    if (version !== forecastLoadVersion) return;
     if (forecastPayload.status !== "fulfilled") throw forecastPayload.reason;
     const rows = buildTownForecastData(forecastPayload.value.payload, mode);
     if (!rows.length) throw new Error("彰化鄉鎮預報資料不足");
@@ -3772,14 +3788,16 @@ async function loadTownForecastData() {
     const fallbackText = townForecastState.activeForecastDataset === mode.datasetId ? "" : `；${mode.datasetId} 暫不可用，目前使用 ${townForecastState.activeForecastDataset}`;
     setTownForecastStatus(`已更新 ${rows.length} 個彰化鄉鎮（${mode.label}）${fallbackText}`);
   } catch (err) {
+    if (version !== forecastLoadVersion) return;
     console.error(err);
     setTownForecastStatus(err.message || "鄉鎮預報資料載入失敗");
   }
 }
 
-async function loadTownForecastQpesumsMode(mode) {
+async function loadTownForecastQpesumsMode(mode, version) {
   setTownForecastStatus(`讀取${mode.label}...`);
   const payload = await fetchQpesumsForecastDataset();
+  if (version !== forecastLoadVersion) return;
   const summary = payload ? buildQpesumsSummary(payload) : null;
   if (!summary) throw new Error("QPESUMS 資料暫不可用");
   townForecastState.qpesums = summary;
@@ -4158,11 +4176,10 @@ function renderTownForecastMap() {
         { sticky: true, className: "industry-map-tooltip" }
       );
       layer.on("click", () => {
-        townForecastState.selectedTownKey = townName;
-        townForecastState.selectedTownName = townName;
-        syncTownForecastSelect();
-        renderTownForecastMap();
-        renderTownForecastInfo();
+        const picker = dom.townForecastTown;
+        if (!picker || picker.value === townName) return;
+        picker.value = townName;
+        picker.dispatchEvent(new Event("change"));
       });
     },
   }).addTo(map);
@@ -4923,16 +4940,20 @@ async function ensureIndustryWeatherGeo() {
   return industryWeatherState.townGeo;
 }
 
+let industryLoadVersion = 0;
 async function loadIndustryWeatherData() {
+  const version = ++industryLoadVersion;
   if (!dom.industryWeatherMap) return;
   const industry = dom.industryWeatherIndustry?.value;
   if (industry === "marine") {
     await loadMarineData();
+    if (version !== industryLoadVersion) return;
   }
   const timeMode = getIndustryWeatherTimeMode();
   setIndustryWeatherStatus(`讀取彰化產業氣象資料（${getIndustryWeatherTimeLabel(timeMode)}）...`);
   try {
     const geo = await ensureIndustryWeatherGeo();
+    if (version !== industryLoadVersion) return;
     let townData = [];
     industryWeatherState.forecastFrames = [];
     industryWeatherState.forecastByTown = new Map();
@@ -4940,12 +4961,14 @@ async function loadIndustryWeatherData() {
     stopIndustryWeatherPlayback();
     if (timeMode === "realtime") {
       const stations = await fetchMergedRealtimeStations();
+      if (version !== industryLoadVersion) return;
       townData = buildIndustryTownDataFromStations(stations, geo);
       if (!townData.length) throw new Error("彰化即時測站資料不足");
       industryWeatherState.latestTime = findLatestObsTimeFromStations(stations) || "";
       toggleIndustryWeatherTimeline(false);
     } else {
       const data = await fetchCwaDataset(TOWN_FORECAST_DATASET);
+      if (version !== industryLoadVersion) return;
       townData = buildIndustryTownDataFromForecast(data, timeMode);
       if (!townData.length) throw new Error("彰化鄉鎮預報資料不足");
       industryWeatherState.latestTime = findForecastIssueTime(data) || "";
@@ -4964,25 +4987,20 @@ async function loadIndustryWeatherData() {
     fitIndustryWeatherBounds();
     setIndustryWeatherStatus(`已更新 ${townData.length} 個彰化鄉鎮（${getIndustryWeatherTimeLabel(timeMode)}）`);
   } catch (err) {
-    console.warn("industry weather fallback to mock:", err);
-    try {
-      const geo = await ensureIndustryWeatherGeo();
-      industryWeatherState.townData = buildMockIndustryTownData(geo);
-      industryWeatherState.sourceMode = "mock";
-      industryWeatherState.latestTime = formatDateInTaipei(new Date());
-      stopIndustryWeatherPlayback();
-      toggleIndustryWeatherTimeline(false);
-      populateIndustryTownOptions();
-      ensureIndustryWeatherSelection();
-      renderIndustryWeatherMap();
-      renderIndustryWeatherInfo();
-      updateIndustryWeatherDataTime();
-      fitIndustryWeatherBounds();
-      setIndustryWeatherStatus(`正式資料暫不可用，已改用 mock 資料（${getIndustryWeatherTimeLabel(timeMode)}）`);
-    } catch (fallbackErr) {
-      console.error(fallbackErr);
-      setIndustryWeatherStatus(fallbackErr.message || "農漁牧氣象資料載入失敗");
-    }
+    if (version !== industryLoadVersion) return;
+    console.warn("Industry data unavailable", err);
+    industryWeatherState.townData = [];
+    industryWeatherState.forecastFrames = [];
+    industryWeatherState.forecastByTown = new Map();
+    industryWeatherState.sourceMode = "unavailable";
+    industryWeatherState.latestTime = "";
+    toggleIndustryWeatherTimeline(false);
+    populateIndustryTownOptions();
+    ensureIndustryWeatherSelection();
+    renderIndustryWeatherMap();
+    renderIndustryWeatherInfo();
+    updateIndustryWeatherDataTime();
+    setIndustryWeatherStatus("畜牧地圖資料暫缺，請稍後按「更新資料」重試。");
   }
 }
 
@@ -5571,28 +5589,6 @@ function interpolateIndustryStationValue(stations, lat, lon) {
   };
 }
 
-function buildMockIndustryTownData(geo) {
-  return (geo?.features || []).map((feature, index) => {
-    const townName = normalizeIndustryTownName(feature?.properties?.[TOWN_NAME_FIELD] || "");
-    const center = getIndustryFeatureCenter(feature);
-    const seed = hashString(townName || String(index));
-    const temperature = 27 + (seed % 90) / 10;
-    const humidity = 58 + (seed % 35);
-    return {
-      townKey: townName,
-      townName,
-      lat: center.lat,
-      lon: center.lon,
-      temperature,
-      humidity,
-      thi: computeLivestockThi(temperature, humidity),
-      stationCount: 0,
-      source: "mock",
-      obsTime: "",
-    };
-  });
-}
-
 function ensureIndustryWeatherSelection() {
   const list = industryWeatherState.townData || [];
   if (!list.length) {
@@ -5649,12 +5645,10 @@ function renderIndustryWeatherMap() {
       );
 
       layer.on("click", () => {
-        industryWeatherState.selectedTownKey = townName;
-        industryWeatherState.selectedTownName = townName;
-        syncIndustryTownSelect();
-        renderIndustryWeatherMap();
-        renderIndustryWeatherInfo();
-        renderIndustryWeatherChart();
+        const picker = dom.industryWeatherTown;
+        if (!picker || picker.value === townName) return;
+        picker.value = townName;
+        picker.dispatchEvent(new Event("change"));
       });
     },
   }).addTo(map);
@@ -5666,6 +5660,10 @@ function renderIndustryWeatherInfo() {
   const industry = dom.industryWeatherIndustry?.value || "livestock";
   const animalKey = dom.industryWeatherAnimal?.value || "cattle";
   const animalConfig = LIVESTOCK_ANIMALS[animalKey] || LIVESTOCK_ANIMALS.cattle;
+  if (industryWeatherState.sourceMode === "unavailable") {
+    dom.industryWeatherInfo.textContent = "目前無法判定畜牧風險。";
+    return;
+  }
   if (!town) {
     dom.industryWeatherInfo.innerHTML = '<div class="industry-text-card"><p>請點選地圖查看詳細資訊。</p></div>';
     return;
@@ -5686,7 +5684,7 @@ function renderIndustryWeatherInfo() {
         : town.source === "station"
           ? "取自鄉鎮內即時測站"
           : "以鄰近彰化測站內插估算"
-      : "目前為 mock 示意資料";
+      : "資料暫缺";
   const thresholdText = industry === "livestock" ? display.thresholdText : "農業 / 漁業門檻功能預留中";
   const descText =
     industry === "livestock"
@@ -5771,7 +5769,7 @@ function renderIndustryWeatherThresholdTable() {
 
 function updateIndustryWeatherDataTime() {
   if (!dom.industryWeatherDataTime) return;
-  const suffix = industryWeatherState.sourceMode === "mock" ? "mock" : "即時";
+  const suffix = industryWeatherState.sourceMode === "unavailable" ? "資料暫缺" : getIndustryWeatherTimeLabel(getIndustryWeatherTimeMode());
   dom.industryWeatherDataTime.textContent = industryWeatherState.latestTime ? `${industryWeatherState.latestTime}｜${suffix}` : suffix;
 }
 
@@ -5988,16 +5986,6 @@ function distanceKm(lat1, lon1, lat2, lon2) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return 2 * r * Math.asin(Math.sqrt(a));
-}
-
-function hashString(value) {
-  let hash = 0;
-  const text = String(value || "");
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash << 5) - hash + text.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
 }
 
 function toggleHealthTimelineControls() {

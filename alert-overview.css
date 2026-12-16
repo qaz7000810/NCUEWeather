@@ -1,0 +1,32 @@
+﻿#alertOverview { line-height: 1.65; overflow-wrap: anywhere; }
+#alertOverview [hidden] { display: none; }
+.ao-top, .ao-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#aoStatus, #alertOverview small { color: var(--muted); font-size: 14px; }
+#aoStatus { margin: 8px 0; }
+#aoSummary { display: grid; grid-template-columns: 1fr 1fr; background: #fff5bb; border-radius: 12px; text-align: center; padding: 12px 0; }
+#aoSummary div + div { border-left: 1px solid #d8bd46; }
+#aoSummary strong { display: block; font-size: 30px; line-height: 1.25; }
+#aoWarning:not(:empty) { background: #fff0e4; color: #8e3813; padding: 10px; border-radius: 8px; margin-top: 10px; }
+#alertOverview h3 { margin: 20px 0 4px; }
+#aoSettings summary { cursor: pointer; padding: 8px 0; }
+#aoSettings summary, #aoChoices b, .ao-label { color: #176a9d; font-weight: 700; }
+#aoChoices { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 12px; }
+#aoChoices label { display: flex; align-items: center; gap: 4px; cursor: pointer; min-height: 42px; font-size: 15px; color: var(--text); }
+#aoChoices input { margin: 0; width: 17px; height: 17px; accent-color: #176a9d; }
+.ao-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 12px; margin-top: 10px; align-items: start; }
+.ao-card { border: 1px solid var(--border); padding: 14px; border-radius: 12px; }
+.ao-title b { font-size: 18px; }
+.ao-card small { display: block; white-space: pre-line; }
+.ao-active { border-left: 5px solid #e78230; }
+.ao-active .ao-title b { color: #c32828; }
+.ao-label { margin-top: 8px; }
+.ao-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); font-weight: 600; gap: 4px; font-size: 15px; }
+.ao-events { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#aoDust:not(:empty) { margin-top: 12px; }
+@media (max-width: 480px) {
+  #aoChoices label, .ao-values { font-size: 14px; }
+  .ao-card { padding: 10px; }
+}
+@media (max-width: 365px) {
+  .ao-values:not(.ao-events) { grid-template-columns: 1fr; }
+}
