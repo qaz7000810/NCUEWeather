@@ -18,27 +18,12 @@
   <link rel='stylesheet' href='./forecast-overview.css' />
   <link rel='stylesheet' href='./industry-overview.css' />
   <link rel='stylesheet' href='./marine-overview.css' />
+  <link rel='stylesheet' href='./motion.css'>
+  <script defer src='./motion.js'></script>
 </head>
 <body>
-  <header class="header">
-    <div>
-      <div class="brand"><img src="./brand-avatar.jpg" width="64" height="64" alt=""><div><strong>大佛看天氣</strong><h1>彰化縣即時氣象與空品</h1></div></div>
-      <p class="eyebrow">資料來源：氣象署、環境部開放資料</p>
-      <p class="eyebrow">建置團隊：彰化師大地理學系</p>
-    </div>
-    <div class="visit-counter" id="visitCounter">
-        <div class="visit-item">
-          <span class="visit-label">總瀏覽</span>
-          <strong id="visitTotal">--</strong>
-        </div>
-        <div class="visit-item">
-          <span class="visit-label">今日瀏覽</span>
-          <strong id="visitToday">--</strong>
-        </div>
-        <div class="visit-status" id="visitStatus">計數載入中…</div>
-    </div>
-  </header>
-
+    <div class="sky-top">
+      <div class="brand"><img src="./brand-avatar.jpg" width="64" height="64" alt=""><div><strong>大佛看天氣</strong></div></div>
   <nav class="tabs" aria-label="氣象功能">
     <div class="main-tabs">
       <button class="tab-btn active" data-tab-target="realtime"><span>即時</span>天氣</button>
@@ -54,6 +39,13 @@
       <button class="tab-btn" data-tab-target="health">健康氣象</button>
     </div>
   </nav>
+    </div>
+
+<section class="sky-banner" aria-label="彰化天氣總覽">
+      <!-- Ilya Klimenko, Pexels https://www.pexels.com/video/5797856/ -->
+      <video muted loop playsinline preload="none" poster="./sky.jpg" aria-hidden="true" src="./sky.mp4"></video>
+      <div class="sky-copy"><span>CHANGHUA  /  TAIWAN</span><h1>彰化縣即時氣象與空品</h1><a href="#nowWeather">查看現在天氣 ↓</a></div>
+    </section>
 
   <main class="tab-panel active" data-tab="realtime">
     <section class="panel">
@@ -981,6 +973,23 @@
   <footer class="legacy-options">
     <label><input id="showLegacyTables" type="checkbox" autocomplete="off"> 顯示舊版表格</label>
     <label class="legacy-charts"><input id="showLegacy" type="checkbox" autocomplete="off"> 顯示舊版觀測卡、36 小時預報與趨勢圖</label>
+  </footer>
+  <footer class="site-info">
+    <div>
+      <p class="eyebrow">資料來源：氣象署、環境部開放資料</p>
+      <p class="eyebrow">建置團隊：彰化師大地理學系</p>
+    </div>
+    <div class="visit-counter" id="visitCounter">
+        <div class="visit-item">
+          <span class="visit-label">總瀏覽</span>
+          <strong id="visitTotal">--</strong>
+        </div>
+        <div class="visit-item">
+          <span class="visit-label">今日瀏覽</span>
+          <strong id="visitToday">--</strong>
+        </div>
+        <div class="visit-status" id="visitStatus">計數載入中…</div>
+    </div>
   </footer>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="./app.js" type="module"></script>

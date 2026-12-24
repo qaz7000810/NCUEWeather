@@ -1,0 +1,102 @@
+﻿.sky-banner {
+  position:relative; isolation:isolate; overflow:hidden; border-radius:18px;
+  display:flex; align-items:center; min-height:clamp(232px,28vw,384px);
+  padding:clamp(22px,5vw,76px); margin:12px 0 16px; box-sizing:border-box;
+  background:#254962 url(./sky.jpg) center/cover; color:white;
+}
+.sky-banner video,.sky-banner::before {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2;
+}
+.sky-banner::before { content:""; background:linear-gradient(95deg,#112538db,transparent 94%); z-index:-1 }
+.sky-copy span {font:700 12px system-ui;letter-spacing:.18em;border-left:4px solid var(--sun);padding-left:10px}
+.sky-copy h1 {font-size:clamp(34px,5vw,68px);line-height:1.25;color:white;margin:12px 0 24px}
+.sky-banner a {display:inline-block;border-radius:24px;padding:10px 17px;font-weight:700}
+.sky-banner a {background:var(--sun);color:#28230b;text-decoration:none}
+#nowWeather {scroll-margin-top:16px}
+html {container-type:inline-size}
+body {padding-top:0}
+.sky-banner {
+  width:100cqw; margin:0 calc(50% - 50cqw) 20px; border-radius:0;
+  padding:0 max(5vw,calc(50vw - 690px)); flex-direction:column; align-items:stretch;
+  height:100vh; height:100dvh; min-height:0;
+}
+.sky-banner::before {background:linear-gradient(#071f31bb,transparent 45%),linear-gradient(95deg,#10293dc9,#10293d22)}
+.sky-top {display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:20px}
+.sky-top .brand {margin:0;gap:10px;white-space:nowrap}
+.sky-top .brand img {width:48px;height:48px}
+.sky-top .brand strong {color:white;font-size:21px}
+.sky-top .tabs {display:flex;margin:0;gap:clamp(12px,1.45vw,28px)}
+.sky-top .tabs > div {display:contents}
+.sky-top .tab-btn {color:white;font-size:clamp(14px,1.1vw,17px);border-radius:0;white-space:nowrap;border-bottom:3px solid transparent}
+.sky-top .tab-btn span {display:inline}
+.sky-top .tab-btn:is(.active,:hover,:focus-visible) {background:transparent;border-color:var(--sun);color:var(--sun)}
+.sky-copy {margin:auto 0;padding:48px 0 90px}
+.sky-copy h1 {font-size:clamp(28px,5.6vw,84px);text-wrap:balance;margin:18px 0 32px}
+@media(max-width:1020px){
+ .sky-top {flex-direction:column;align-items:flex-start;gap:10px;padding:16px 0 0}
+ .sky-top .tabs {width:100%;justify-content:space-between;gap:0}
+}
+@media(max-width:720px){
+ .sky-top .tabs {display:grid;grid-template-columns:repeat(3,1fr)}
+ .sky-top .tab-btn {min-height:40px}
+ .sky-top .brand img {width:38px;height:38px}
+ .sky-copy {padding:36px 0 72px}
+ .sky-copy h1 {font-size:8vw}
+}
+
+@media(max-height:520px){
+ .sky-top {padding:8px 0;gap:4px}
+ .sky-top .brand img {width:30px;height:30px}
+ .sky-top .tab-btn {min-height:32px;padding:3px 0}
+ .sky-copy {padding:4px 0}
+ .sky-copy h1 {font-size:min(7vw,10dvh);margin:6px 0 12px}
+ .sky-copy a {padding:6px 12px}
+}
+
+.site-info {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:12px; margin-top:20px; padding:18px 0; border-top:1px solid var(--border);
+}
+.site-info .visit-counter {flex-wrap:wrap; max-width:100%}
+
+/* Keep navigation above the video and the maps throughout the page. */
+.sky-top {
+ position:fixed; z-index:1100; inset:0 0 auto; margin:auto;
+ width:min(90%,1380px); box-sizing:border-box;
+ transition:top .32s ease,padding .32s ease,background-color .32s ease,
+   border-radius .32s ease,box-shadow .32s ease;
+}
+.sky-banner {padding-top:92px}
+.sky-top .brand img {transition:width .32s,height .32s}
+.sky-top .brand strong,.sky-top .tab-btn {transition:color .25s,border-color .25s}
+.sky-top.floating {
+ top:14px; padding:8px 22px; border-radius:60px;
+ background:#fffffff7; box-shadow:0 10px 32px #17263630;
+ flex-direction:row;align-items:center;gap:16px;
+}
+.sky-top.floating .brand img {width:38px;height:38px}
+.sky-top.floating .brand strong {color:var(--text)}
+.sky-top.floating .tab-btn {color:#42423d}
+.sky-top.floating .tab-btn:is(.active,:hover,:focus-visible) {color:#765d00;border-color:var(--sun)}
+main.tab-panel,#nowWeather {scroll-margin-top:92px}
+@media(max-width:1100px){
+ .sky-top.floating .brand strong {display:none}
+ .sky-top.floating .tabs {display:flex;gap:18px;overflow-x:auto;min-width:0;scrollbar-width:none}
+ .sky-top.floating .tab-btn {flex:none}
+}
+@media(max-width:1020px){.sky-banner {padding-top:118px}}
+@media(max-width:720px){
+ .sky-banner {padding-top:184px}
+ .sky-top.floating {width:94%;padding:5px 14px 5px 7px;top:8px;gap:10px}
+ main.tab-panel,#nowWeather {scroll-margin-top:72px}
+}
+@media(max-height:520px){
+ .sky-banner {padding-top:74px}
+ .sky-top:not(.floating) {flex-direction:row;align-items:center;gap:12px}
+ .sky-top .brand strong {display:none}
+ .sky-top .tabs {display:flex;overflow-x:auto;gap:16px;scrollbar-width:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .sky-top,.sky-top .brand img,.sky-top .brand strong,.sky-top .tab-btn {transition:none}
+}
+.sky-top .tab-btn:focus:not(:focus-visible) {outline:none}
