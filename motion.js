@@ -119,3 +119,27 @@
   window.addEventListener('resize', centerActive);
   updateBar();
 })();
+
+(() => {
+  const toggle = document.querySelector('.nav-toggle');
+  const tabs = document.getElementById('weatherTabs');
+  const expanded = () => toggle.getAttribute('aria-expanded') === 'true';
+  function close() {
+    if (tabs.contains(document.activeElement)) toggle.focus({preventScroll:true});
+    toggle.setAttribute('aria-expanded','false');
+  }
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded',String(!expanded()));
+    tabs.scrollTop = 0;
+  });
+  document.addEventListener('click', event => {
+    if (expanded() && !toggle.contains(event.target)) close();
+  });
+  document.addEventListener('focusin', event => {
+    if (expanded() && !event.target.closest('.sky-top')) close();
+  });
+  document.addEventListener('keydown', event => {
+    if (expanded() && event.key === 'Escape') close();
+  });
+  matchMedia('(max-width:900px)').addEventListener('change',close);
+})();

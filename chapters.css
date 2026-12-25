@@ -1,0 +1,64 @@
+﻿main.tab-panel .chapter {
+  position:relative; isolation:isolate; scroll-margin-top:96px;
+  padding:clamp(22px,4vw,64px) clamp(14px,3vw,48px);
+  margin:clamp(26px,4vw,60px) 0;
+  border:none; border-radius:24px; box-shadow:none;
+}
+#weatherWarnings,#weatherLightning {background:linear-gradient(115deg,#fff4be,#fffaf0)}
+.chapter::before {
+  content:attr(data-label); display:block; grid-column:1/-1;
+  color:#766017; font:700 clamp(11px,1vw,14px) system-ui;
+  letter-spacing:.17em; text-transform:uppercase; white-space:pre;
+  border-left:4px solid var(--sun); padding-left:12px; margin-bottom:16px;
+}
+.chapter::after {
+  content:attr(data-number);position:absolute;right:3%;top:0;z-index:-1;
+  color:#eac12125;font:900 clamp(76px,11vw,166px)/1 system-ui;pointer-events:none;
+}
+.chapter .chapter-title {font-size:clamp(26px,3.2vw,48px);line-height:1.2;margin:0 0 12px;letter-spacing:.02em}
+#nowWeather .chapter-title {margin-right:auto}
+#weatherWarnings .realtime-card:has(#alertList) {grid-column:1/-1;background:transparent;border:0;box-shadow:none;padding:0}
+.chapter .realtime-card-header {flex-wrap:wrap;gap:10px}
+.chapter .realtime-card-header button {background:white}
+.chapter.realtime-map-panel .map-shell {height:clamp(320px,60svh,670px);margin-top:18px}
+.chapter-nav:not([hidden]) {
+  position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:1050;
+  display:grid;padding:6px 0;background:#fffffff2;border-radius:30px;box-shadow:0 4px 20px #47370621;
+}
+.chapter-nav button {position:relative;padding:0;width:30px;height:36px;display:grid;place-items:center;background:none;border:0;box-shadow:none}
+.chapter-nav button::before {content:'';width:8px;height:8px;border-radius:50%;background:#bcb9ae}
+.chapter-nav [aria-current=true]::before {background:var(--sun);box-shadow:0 0 0 3px #fff4ab,0 0 0 4px #b69300}
+.chapter-nav span {display:none;position:absolute;right:36px;white-space:pre;background:#292612;color:white;padding:8px 14px;border-radius:8px}
+.chapter-nav button:is(:hover,:focus-visible) span {display:block}
+@media(min-width:901px) and (max-width:1520px){main.tab-panel:has(.chapter-nav) {margin-right:26px}}
+@media(max-width:900px){
+  .chapter-nav:not([hidden]) {display:none}
+  main.tab-panel .chapter {scroll-margin-top:78px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .chapter-visible {animation:chapter-in .65s ease-out}
+  .map-shell.chapter-visible {animation:map-in .75s ease-out}
+  .nw-grid > div.chapter-visible:nth-child(2) {animation-delay:.1s;animation-fill-mode:backwards}
+}
+@keyframes chapter-in {from{opacity:0;transform:translateY(18px)}}
+@keyframes map-in {from{opacity:0;scale:.98}}
+
+main.tab-panel .chapter-map {
+  background:linear-gradient(110deg,#fff4be,#fffaf0);
+  padding-block:clamp(24px,3vw,42px);
+  margin-bottom:16px;
+}
+main.tab-panel .chapter-map,
+main.tab-panel .chapter-overview .chapter-title {
+  font-size:clamp(26px,3.2vw,48px);
+  line-height:1.25;
+  color:var(--text);
+  letter-spacing:.02em;
+}
+.chapter-map::after {font-size:clamp(72px,9vw,130px)}
+.chapter-overview .chapter-title {margin:0 auto 0 0}
+.chapter-overview > div:has(> .chapter-title) {flex-wrap:wrap;gap:12px}
+main.tab-panel .chapter:first-child {margin-top:16px}
+@media(prefers-reduced-motion:no-preference){
+  .chapter-overview.chapter-visible {animation:none}
+}

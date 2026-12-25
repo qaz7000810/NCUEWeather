@@ -100,3 +100,35 @@ main.tab-panel,#nowWeather {scroll-margin-top:92px}
  .sky-top,.sky-top .brand img,.sky-top .brand strong,.sky-top .tab-btn {transition:none}
 }
 .sky-top .tab-btn:focus:not(:focus-visible) {outline:none}
+
+.nav-toggle {display:none}
+@media(max-width:900px){
+  .sky-banner {padding-top:76px}
+  .sky-top {flex-direction:row;align-items:center;justify-content:space-between}
+  .sky-top.floating {padding:5px 8px 5px 12px;top:8px}
+  .sky-top .brand strong,.sky-top.floating .brand strong {display:block;font-size:18px}
+  .sky-top .brand img {width:38px;height:38px}
+  .nav-toggle {
+    display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+    border:1px solid #ffffff80;background:#10293d66;color:white;cursor:pointer;
+  }
+  .floating .nav-toggle,.nav-toggle[aria-expanded=true] {background:var(--sun);color:#28230b}
+  .nav-toggle span,.nav-toggle span::before,.nav-toggle span::after {
+    display:block;width:20px;height:2px;background:currentColor;border-radius:2px;
+  }
+  .nav-toggle span::before,.nav-toggle span::after {content:"";position:absolute;transform:translateY(-6px)}
+  .nav-toggle span::after {transform:translateY(6px)}
+  .nav-toggle[aria-expanded=true] span {background:transparent}
+  .nav-toggle[aria-expanded=true] span::before {transform:rotate(45deg)}
+  .nav-toggle[aria-expanded=true] span::after {transform:rotate(-45deg)}
+  .sky-top #weatherTabs {
+    display:none;position:absolute;right:0;top:calc(100% + 6px);width:min(100%,340px);
+    box-sizing:border-box;max-height:calc(100dvh - 102px);overflow:auto;overscroll-behavior:contain;
+    background:#fffdf8;border-radius:18px;padding:10px;box-shadow:0 12px 38px #11253840;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  }
+  .sky-top .nav-toggle[aria-expanded=true] + #weatherTabs {display:grid}
+  #weatherTabs .tab-btn {color:var(--text);border:0;border-radius:10px;min-height:46px;font-size:15px}
+  #weatherTabs .tab-btn:hover {background:#fff5bb}
+  #weatherTabs .tab-btn.active {background:var(--sun)}
+}

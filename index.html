@@ -20,11 +20,14 @@
   <link rel='stylesheet' href='./marine-overview.css' />
   <link rel='stylesheet' href='./motion.css'>
   <script defer src='./motion.js'></script>
+  <link rel="stylesheet" href="./chapters.css">
+  <script defer src="./chapters.js"></script>
 </head>
 <body>
     <div class="sky-top">
       <div class="brand"><img src="./brand-avatar.jpg" width="64" height="64" alt=""><div><strong>大佛看天氣</strong></div></div>
-  <nav class="tabs" aria-label="氣象功能">
+  <button class="nav-toggle" type="button" aria-label="氣象功能選單" aria-expanded="false" aria-controls="weatherTabs"><span aria-hidden="true"></span></button>
+  <nav id="weatherTabs" class="tabs" aria-label="氣象功能">
     <div class="main-tabs">
       <button class="tab-btn active" data-tab-target="realtime"><span>即時</span>天氣</button>
       <button class="tab-btn" data-tab-target="changhua-alerts"><span>即時</span>預警</button>
@@ -61,7 +64,7 @@
       </div>
     </section>
 
-    <section class="panel" id="nowWeather">
+    <section class="panel chapter" id="nowWeather">
       <div class="nw-head">
         <h2>現在天氣</h2>
         <select id="nwTown" aria-label="選擇彰化縣鄉鎮"></select>
@@ -102,7 +105,7 @@
     </section>
     <script src="./current-weather.js" defer></script>
 
-    <section class="panel realtime-grid">
+    <section class="panel realtime-grid chapter" id="weatherWarnings">
       <div class="realtime-card">
         <div class="realtime-card-header">
           <div>
@@ -171,9 +174,7 @@
     </section>
     <script src="./weather-cards.js" defer></script>
 
-    <section class="panel realtime-map-card">
-      <div class="realtime-map-grid">
-      <div class="realtime-map-panel">
+    <section id="weatherRadar" class="panel chapter realtime-map-panel">
         <div class="realtime-card-header">
           <div>
             <p class="eyebrow">O-A0059-001</p>
@@ -183,9 +184,9 @@
         </div>
         <div id="radarMap" class="map-shell"></div>
         <div class="status" id="radarStatus">尚未載入</div>
-      </div>
+    </section>
 
-      <div class="realtime-map-panel">
+    <section id="weatherLightning" class="panel chapter realtime-map-panel realtime-map-card">
         <div class="realtime-card-header">
           <div>
             <p class="eyebrow">O-A0039-001</p>
@@ -195,9 +196,6 @@
         </div>
         <div id="lightningMap" class="map-shell small-map"></div>
         <div class="status" id="lightningStatus">尚未載入</div>
-      </div>
-      </div>
-
         <div class="lightning-note" aria-label="落雷資料說明">
           <div class="lightning-note-title">註</div>
           <ul class="lightning-note-list">
@@ -244,7 +242,7 @@
         </div>
     </section>
 
-    <section class="panel">
+    <section class="panel chapter" id="weatherTyphoon">
       <div class="realtime-card-header">
         <div>
           <p class="eyebrow">W-C0034-005</p>
