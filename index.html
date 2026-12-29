@@ -22,6 +22,11 @@
   <script defer src='./motion.js?v=0d00e86e74'></script>
   <link rel="stylesheet" href="./chapters.css">
   <script defer src="./chapters.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+  <script defer src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+  <script defer src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+  <link rel='stylesheet' href='./footer-status.css'>
+  <script defer src='./footer-status.js'></script>
 </head>
 <body>
     <div class="sky-top">
@@ -196,8 +201,8 @@
         </div>
         <div id="lightningMap" class="map-shell small-map"></div>
         <div class="status" id="lightningStatus">尚未載入</div>
-        <div class="lightning-note" aria-label="落雷資料說明">
-          <div class="lightning-note-title">註</div>
+        <details class="lightning-note">
+          <summary>閃電資料說明與統計</summary>
           <ul class="lightning-note-list">
             <li>閃電資料每隔 5 分鐘更新 1 次。</li>
             <li>每張圖表示過去 1 小時內閃電資料分佈情況。</li>
@@ -239,7 +244,7 @@
             <span>對地：--</span>
             <span>雲間：--</span>
           </div>
-        </div>
+        </details>
     </section>
 
     <section class="panel chapter" id="weatherTyphoon">
@@ -990,6 +995,6 @@
     </div>
   </footer>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="./app.js" type="module"></script>
+  <script src="./app.js?v=positron1" type="module"></script>
 </body>
 </html>

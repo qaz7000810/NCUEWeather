@@ -1,4 +1,5 @@
-﻿﻿const metricConfigs = {
+﻿import { addWeatherBase } from "./weather-base.js";
+﻿const metricConfigs = {
   TX01: { label: "氣溫 (°C)", mode: "mean", color: "#5be4a8", index: 2 },
   PP01: { label: "降雨量 (mm)", mode: "sum", color: "#4ea3ff", index: 5 },
   RH01: { label: "相對濕度 (%)", mode: "mean", color: "#fcb97d", index: 3 },
@@ -199,11 +200,9 @@ const realtimeState = {
   typhoonLayer: null,
   radarMap: null,
   radarLayer: null,
-  radarCountyLayer: null,
   radarTownLayer: null,
   lightningMap: null,
   lightningLayer: null,
-  lightningCountyLayer: null,
   lightningTownLayer: null,
   radarTime: null,
   countiesGeo: null,
@@ -1783,25 +1782,16 @@ function setRealtimeStatus(text) {
 function initRealtimeMap() {
   if (!dom.liveTyphoonMap || realtimeState.typhoonMap) return;
   realtimeState.typhoonMap = L.map("liveTyphoonMap", { zoomControl: true }).setView([23.5, 121], 6);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 10,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(realtimeState.typhoonMap);
+  addWeatherBase(realtimeState.typhoonMap, 10);
 }
 
 function initRadarMap() {
   if (!dom.radarMap || realtimeState.radarMap) return;
   realtimeState.radarMap = L.map("radarMap", { zoomControl: true }).setView([23.7, 121], 7);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 10,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(realtimeState.radarMap);
+  addWeatherBase(realtimeState.radarMap, 10);
   realtimeState.radarMap.createPane("radarTownBoundaryPane");
   realtimeState.radarMap.getPane("radarTownBoundaryPane").style.zIndex = 440;
-  realtimeState.radarMap.createPane("radarBoundaryPane");
-  realtimeState.radarMap.getPane("radarBoundaryPane").style.zIndex = 450;
   loadRadarTownBoundaries();
-  loadRadarCountyBoundaries();
 }
 
 async function loadRadarTownBoundaries() {
@@ -1813,8 +1803,8 @@ async function loadRadarTownBoundaries() {
       interactive: false,
       style: {
         color: "#64748b",
-        weight: 1.2,
-        opacity: 0.9,
+        weight: 0.6,
+        opacity: 0.18,
         fill: false,
       },
     }).addTo(realtimeState.radarMap);
@@ -1824,50 +1814,13 @@ async function loadRadarTownBoundaries() {
   }
 }
 
-async function loadRadarCountyBoundaries() {
-  if (!realtimeState.radarMap || realtimeState.radarCountyLayer) return;
-  try {
-    const countiesGeo = await ensureCountiesGeo();
-    const haloLayer = L.geoJSON(countiesGeo, {
-      pane: "radarBoundaryPane",
-      interactive: false,
-      style: {
-        color: "#ffffff",
-        weight: 5,
-        opacity: 0.9,
-        fill: false,
-      },
-    });
-    const boundaryLayer = L.geoJSON(countiesGeo, {
-      pane: "radarBoundaryPane",
-      interactive: false,
-      style: {
-        color: "#1f2937",
-        weight: 2,
-        opacity: 0.95,
-        fill: false,
-      },
-    });
-    realtimeState.radarCountyLayer = L.layerGroup([haloLayer, boundaryLayer]).addTo(realtimeState.radarMap);
-    bringRadarBoundariesToFront();
-  } catch (err) {
-    console.warn("雷達縣市邊界載入失敗", err);
-  }
-}
-
 function initLightningMap() {
   if (!dom.lightningMap || realtimeState.lightningMap) return;
   realtimeState.lightningMap = L.map("lightningMap", { zoomControl: true, preferCanvas: true });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 10,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(realtimeState.lightningMap);
+  addWeatherBase(realtimeState.lightningMap, 10);
   realtimeState.lightningMap.createPane("lightningTownBoundaryPane");
   realtimeState.lightningMap.getPane("lightningTownBoundaryPane").style.zIndex = 440;
-  realtimeState.lightningMap.createPane("lightningBoundaryPane");
-  realtimeState.lightningMap.getPane("lightningBoundaryPane").style.zIndex = 450;
   loadLightningTownBoundaries();
-  loadLightningCountyBoundaries();
   resetLightningMapView();
 }
 
@@ -1880,45 +1833,14 @@ async function loadLightningTownBoundaries() {
       interactive: false,
       style: {
         color: "#64748b",
-        weight: 1.2,
-        opacity: 0.9,
+        weight: 0.6,
+        opacity: 0.18,
         fill: false,
       },
     }).addTo(realtimeState.lightningMap);
     bringLightningLayersToFront();
   } catch (err) {
     console.warn("落雷鄉鎮邊界載入失敗", err);
-  }
-}
-
-async function loadLightningCountyBoundaries() {
-  if (!realtimeState.lightningMap || realtimeState.lightningCountyLayer) return;
-  try {
-    const countiesGeo = await ensureCountiesGeo();
-    const haloLayer = L.geoJSON(countiesGeo, {
-      pane: "lightningBoundaryPane",
-      interactive: false,
-      style: {
-        color: "#ffffff",
-        weight: 4,
-        opacity: 0.85,
-        fill: false,
-      },
-    });
-    const boundaryLayer = L.geoJSON(countiesGeo, {
-      pane: "lightningBoundaryPane",
-      interactive: false,
-      style: {
-        color: "#334155",
-        weight: 1.5,
-        opacity: 0.9,
-        fill: false,
-      },
-    });
-    realtimeState.lightningCountyLayer = L.layerGroup([haloLayer, boundaryLayer]).addTo(realtimeState.lightningMap);
-    bringLightningLayersToFront();
-  } catch (err) {
-    console.warn("落雷縣市邊界載入失敗", err);
   }
 }
 
@@ -3724,10 +3646,7 @@ const TOWN_FORECAST_INFO_ORDER = [
 function initTownForecastMap() {
   if (!dom.townForecastMap || townForecastState.map) return;
   townForecastState.map = L.map(dom.townForecastMap.id, { zoomControl: true }).setView([23.98, 120.46], 10);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(townForecastState.map);
+  addWeatherBase(townForecastState.map, 12);
 }
 
 function ensureTownForecastMapSized() {
@@ -4914,10 +4833,7 @@ function syncIndustryWeatherControls() {
 function initIndustryWeatherMap() {
   if (!dom.industryWeatherMap || industryWeatherState.map) return;
   industryWeatherState.map = L.map(dom.industryWeatherMap.id, { zoomControl: true }).setView([23.98, 120.46], 10);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(industryWeatherState.map);
+  addWeatherBase(industryWeatherState.map, 12);
 }
 
 function ensureIndustryWeatherMapSized() {
@@ -6196,10 +6112,7 @@ function isLightningMetric(metricKey) {
 function initRankingMap(view) {
   if (!view?.dom?.map || view.state.map) return;
   view.state.map = L.map(view.dom.map.id, { zoomControl: true }).setView(view.mapCenter, view.mapZoom);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(view.state.map);
+  addWeatherBase(view.state.map, 12);
 }
 
 function ensureRankingMapSized(view) {
@@ -8008,9 +7921,6 @@ function renderLightningData(lightning) {
 
 function bringLightningLayersToFront() {
   realtimeState.lightningTownLayer?.bringToFront?.();
-  realtimeState.lightningCountyLayer?.eachLayer((layer) => {
-    layer.bringToFront?.();
-  });
   realtimeState.lightningLayer?.eachLayer((layer) => {
     layer.setZIndexOffset?.(1000);
   });
@@ -8124,9 +8034,6 @@ function renderRadarOverlay(radar) {
 
 function bringRadarBoundariesToFront() {
   realtimeState.radarTownLayer?.bringToFront?.();
-  realtimeState.radarCountyLayer?.eachLayer((layer) => {
-    layer.bringToFront?.();
-  });
 }
 
 function isHealthMetric(metricKey) {
@@ -9477,10 +9384,7 @@ function initMarineView() {
 async function initMarineMap() {
   if (!dom.marineMap || marineState.map) return;
   marineState.map = L.map(dom.marineMap.id, { zoomControl: true }).setView([23.98, 120.46], 10);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(marineState.map);
+  addWeatherBase(marineState.map, 12);
 
   try {
     const geo = await ensureIndustryWeatherGeo(); // reuse the geojson

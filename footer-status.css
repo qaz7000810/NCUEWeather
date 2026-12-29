@@ -1,0 +1,15 @@
+﻿.site-info > div:first-child {min-width:0;flex:1 1 360px;overflow-wrap:anywhere}
+.site-info {align-items:flex-start}
+.site-info .footer-status {text-transform:none}
+.footer-status button:is(.primary,.ghost) {
+  font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;box-shadow:none;
+  padding:6px 0;margin-right:20px;text-decoration:underline;text-underline-offset:3px;
+}
+.footer-status button:hover {color:var(--text)}
+.footer-status .footer-line > * {
+  display:inline; font:inherit; letter-spacing:inherit; color:inherit!important;
+  border:0!important; background:none!important; box-shadow:none; padding:0; margin:0;
+}
+.footer-line:has(> :empty),.footer-line:has(> [hidden]),
+body:not(:has(#showLegacy:checked)) .legacy-status,
+body:has(#ioMap[hidden]) .livestock-status {display:none}

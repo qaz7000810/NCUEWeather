@@ -62,3 +62,16 @@ main.tab-panel .chapter:first-child {margin-top:16px}
 @media(prefers-reduced-motion:no-preference){
   .chapter-overview.chapter-visible {animation:none}
 }
+
+.lightning-note > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  list-style:none; cursor:pointer; padding:11px 16px; border-radius:12px;
+  background:#ffffffdb; color:var(--text); font-weight:700;
+}
+.lightning-note > summary::-webkit-details-marker {display:none}
+.lightning-note > summary::after {
+  content:""; width:8px; height:8px; border:solid #765d00; border-width:0 2px 2px 0;
+  transform:rotate(45deg); margin:0 3px 4px;
+}
+.lightning-note[open] > summary::after {transform:rotate(225deg);margin:4px 3px 0}
+.lightning-note > summary:hover {background:white}
