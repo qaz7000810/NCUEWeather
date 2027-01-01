@@ -1,6 +1,7 @@
 ﻿#seaOverview { line-height: 1.6; font-variant-numeric: tabular-nums; }
 .sea-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-#seaAreas, #seaMetrics:not([hidden]) {
+#seaAreas {width:auto;margin:10px 0 12px}
+#seaMetrics:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(7,minmax(0,1fr));
   gap: 4px;
@@ -29,7 +30,7 @@
 #seaOverview table { min-width: 0; width: 100%; }
 #seaOverview :is(td,th) { font-size: 14px; text-align: center; padding: 7px 4px; }
 @media (max-width: 640px) {
-  #seaAreas { grid-template-columns: repeat(4,minmax(0,1fr)); }
+
   #seaTide:not(:empty), #seaSeries:not(:empty) { padding: 9px; }
   .sea-readings { flex-direction: column; }
 }

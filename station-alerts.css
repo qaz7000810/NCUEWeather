@@ -1,0 +1,76 @@
+﻿#alertStations .ranking-table {display:block}
+#alertStations.ranking-layout {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#alertStations .table-header {flex-wrap:wrap;align-items:center;gap:8px}
+#changhuaAlertTownList {width:auto;font-size:14px;padding:7px 10px;margin-left:auto}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail):not([hidden]):not(:empty) {
+  position:fixed;right:10px;top:52%;transform:translateY(-50%);z-index:1050;
+  display:flex;flex-flow:column wrap-reverse;gap:5px;padding:6px;
+  max-height:calc(90dvh - 140px);background:#fffdf8f7;box-shadow:0 5px 24px #3332;border-radius:26px;
+}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail) button {
+  position:relative;display:grid;place-items:center;border:0;border-radius:50%;
+  width:40px;height:40px;flex:none;padding:0;background:#f2f1eb;color:#304157;font-weight:700;
+}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail) button:hover {background:#fff0a4}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail) button[aria-pressed=true] {background:var(--sun);color:#28230b}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail) span {
+  display:none;position:absolute;right:48px;background:#252c37;color:white;
+  white-space:nowrap;border-radius:10px;padding:7px 12px;font-size:14px;pointer-events:none;
+}
+:is(#changhuaAlertTypeList,#foMetrics,#seaRail) button:is(:hover,:focus-visible) span {display:block}
+@media(min-width:901px) and (max-width:1560px){
+ main:is([data-tab="changhua-alerts"],[data-tab="town-forecast"],[data-tab="marine"]) {margin-right:48px}
+}
+@media(max-width:900px){
+ #alertStations.ranking-layout {grid-template-columns:minmax(0,1fr)}
+ :is(#changhuaAlertTypeList,#foMetrics,#seaRail):not([hidden]):not(:empty) {
+   top:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(50%);right:50%;
+   width:max-content;max-width:96%;flex-flow:row wrap;justify-content:center;
+ }
+ :is(#changhuaAlertTypeList,#foMetrics,#seaRail) button {position:static}
+ :is(#changhuaAlertTypeList,#foMetrics,#seaRail) span {right:50%;transform:translateX(50%);bottom:calc(100% + 6px)}
+ :is(#changhuaAlertTypeList,#foMetrics,#seaRail) button[aria-pressed=true] span {display:block}
+ :is(#changhuaAlertTypeList,#foMetrics,#seaRail):has(button:hover) button:not(:hover) span {display:none}
+}
+
+#alertStations {align-items:start}
+#changhuaAlertMap {
+  width:100%; height:auto; aspect-ratio:1.22;
+  min-height:290px; max-height:520px;
+}
+#alertMore:not([hidden]) {
+  display:block; width:100%; padding:10px; border:0; border-top:1px solid #e6dfd2;
+  border-radius:0; color:#63521c; background:#fff9e3; font-size:14px;
+}
+#alertMore:hover {background:#fff0a4}
+.metric-rail:not([hidden]) {
+  position:fixed;right:10px;top:52%;transform:translateY(-50%);z-index:1050;
+  display:grid;gap:5px;padding:6px;background:#fffdf8fa;box-shadow:0 5px 24px #3332;border-radius:26px;
+}
+.metric-rail > div {position:relative}
+.metric-rail button {border:0;box-shadow:none;background:transparent;color:#304157;padding:0;min-height:0}
+.metric-rail > div > button {display:grid;place-items:center;width:40px;height:40px;background:#f2f1eb;border-radius:50%}
+.metric-rail button:hover {background:#fff0a4}
+.metric-rail button:is(.selected,[aria-pressed=true]) {background:var(--sun);color:#28230b}
+.metric-rail > div > div {
+  display:none;position:absolute;right:100%;top:50%;transform:translateY(-50%);
+  border-right:8px solid transparent;background:white;background-clip:padding-box;
+  border-radius:15px;padding:6px;width:max-content;filter:drop-shadow(0 4px 10px #22334429);
+}
+.metric-rail > div.expanded > div {display:grid}
+.metric-rail strong,.metric-rail [data-metric-key] {font-size:14px;padding:8px 14px;text-align:left;border-radius:9px}
+.metric-rail strong {color:#78601b}
+#taiwanRankingCounty {grid-column:1/-1;justify-self:start;width:auto;min-width:140px;margin-top:12px;font:400 16px/1.4 system-ui;letter-spacing:normal}
+@media(min-width:901px){
+  main:has(> .metric-rail) {margin-right:52px}
+  .metric-rail > div:first-child > div {top:0;transform:none}
+  .metric-rail > div:nth-last-child(-n+3) > div {top:auto;bottom:0;transform:none}
+}
+@media(max-width:900px),(max-height:450px){
+  .metric-rail:not([hidden]) {top:auto;bottom:max(10px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%);grid-template-columns:repeat(8,40px)}
+  .metric-rail > div {position:static}
+  .metric-rail > div.expanded > div {right:50%;top:auto;bottom:100%;transform:translateX(50%);border:0;border-bottom:6px solid transparent;grid-template-columns:repeat(2,minmax(0,1fr));max-width:95vw}
+  .metric-rail strong {grid-column:1/-1;text-align:center}
+  .metric-rail [data-metric-key] {text-align:center;min-height:40px}
+}
+@media(max-width:380px){.metric-rail:not([hidden]) {grid-template-columns:repeat(4,40px)}}

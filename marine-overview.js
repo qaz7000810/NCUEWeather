@@ -1,14 +1,15 @@
 ﻿(() => {
   const el = id => document.getElementById('sea' + id);
   const tab = document.querySelector('[data-tab="marine"]');
-  const locations = Array.from(tab.querySelectorAll('[data-marine-town]'));
+  const areas = el('Areas');
   const metrics = {
     wind_speed: ['風速','沿岸風速','m/s','#ba510b'],
+    wind_scale: ['風級','蒲福風級','級','#ba510b'],
     wave_height: ['浪高','有效浪高','m','#216f9f'],
     current_speed: ['流速','海流速度','m/s','#755198']
   };
   const hour = 3600000;
-  let area = '鹿港', metric = 'wind_speed', data, request, last = 0;
+  let area = areas.value, metric = 'wind_speed', data, request, last = 0;
   function add(parent, tag, text = '', cls = '') {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -145,16 +146,19 @@
     table(box,['時間','潮汐','潮位'],valid.map(p => [stamp(p.time),p.type,height(p.value)]));
   }
 
-  function force(v) {
-    return [0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7].filter(bound => v >= bound).length+'級';
+  function level(v) {
+    return [0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7,37,41.5,46.2,51,56.1,61.3].filter(bound => v >= bound).length;
   }
+  const force = v => level(v)+'級';
   const arrows = {北:'↓',東北:'↙',東:'←',東南:'↖',南:'↑',西南:'↗',西:'→',西北:'↘'};
   function series() {
     const box = el('Series');
     box.replaceChildren();
-    for (const btn of el('Metrics').children) btn.setAttribute('aria-pressed',String(btn.value === metric));
     const [,title,unit,color] = metrics[metric], wind = metric === 'wind_speed';
-    const rows = points(data.lunwei,metric), valid = rows.filter(p => p.value !== null);
+    const rows = metric === 'wind_scale'
+      ? points(data.lunwei,'wind_speed').map(p => ({...p,value:p.value === null ? null : level(p.value)}))
+      : points(data.lunwei,metric);
+    const valid = rows.filter(p => p.value !== null);
     add(box,'h3',title + '（' + unit + '）');
     if (!valid.length) return add(box,'small','此地點目前沒有可用的' + title + '資料。');
     const now = Date.now();
@@ -196,7 +200,7 @@
       wind ? (p.value === null ? '—' : force(p.value)) : p.dir || '—']));
   }
   function activate() {
-    for (const btn of el('Areas').children) btn.setAttribute('aria-pressed',String(btn.value === area));
+    areas.value = area;
   }
   async function refresh() {
     if (!tab.classList.contains('active')) return;
@@ -208,7 +212,6 @@
     data = null;
     el('Tide').replaceChildren();
     el('Series').replaceChildren();
-    el('Metrics').hidden = true;
     el('State').textContent = '正在讀取'+area+'海象…';
     try {
       const response = await fetch('https://ncueweather-483111856232.asia-east1.run.app/api/v1/marine/'+encodeURIComponent(area),
@@ -219,10 +222,7 @@
       if (!result.data || result.data.area !== area) throw Error();
       data = result.data;
       el('State').textContent = (data.marine_source || area+'沿岸') + ' · 更新時間 ' + stamp(parseTime(data.updated_at)) + '（臺灣時間）';
-      if (area === '崙尾灣' && !points(data.lunwei,metric).some(p => p.value !== null))
-        metric = Object.keys(metrics).find(key => points(data.lunwei,key).some(p => p.value !== null)) || metric;
       tide();
-      el('Metrics').hidden = false;
       series();
     } catch {
       if (current !== request) return;
@@ -239,22 +239,15 @@
     activate();
     refresh();
   }
-  for (const original of locations) {
-    if (!original.dataset.marineTown) continue;
-    const name = original.textContent.trim();
-    const button = add(el('Areas'),'button',name);
-    button.type = 'button';
-    button.value = name;
-    button.onclick = () => { select(name); original.click(); };
-    new MutationObserver(() => {
-      if (original.classList.contains('active')) select(name);
-    }).observe(original,{attributes:true,attributeFilter:['class']});
-  }
-  for (const [key,[label]] of Object.entries(metrics)) {
-    const btn = add(el('Metrics'),'button',label);
-    btn.type = 'button';
-    btn.value = key;
-    btn.onclick = () => { metric = key; if (data) series(); };
+  areas.onchange = () => select(areas.value);
+  const metricKeys = {windSpeed:'wind_speed',windScale:'wind_scale',waveHeight:'wave_height',current:'current_speed'};
+  const buttons = tab.querySelectorAll('[data-marine-metric]');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      metric = metricKeys[button.dataset.marineMetric];
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+      if (data && !request) series();
+    });
   }
   activate();
   el('Reload').onclick = refresh;

@@ -128,15 +128,21 @@
     const grade = ['','小雨','中雨','大雨','豪雨','大豪雨'][index];
     return (grade ? '有' + grade + '訊號' : '無降雨訊號') + '（' + Math.max(0,n) + 'dBZ）';
   }
+  let townPoint;
+  document.addEventListener('town-center',e=>{
+    townPoint=e.detail;
+    if (!cleared && !position) signals();
+  });
   function signals() {
-    if (!position) return;
-    const query = '?lat=' + position.latitude + '&lon=' + position.longitude;
+    const point = position || townPoint;
+    if (!point) return;
+    const query = '?lat=' + point.latitude + '&lon=' + point.longitude;
     el('Signals').hidden = false;
     put('Radar','查詢中…');
     put('Estimate','查詢中…');
     load('Radar','changhua/radar/location' + query,d => {
       const nearby = v => signal(v?.has_rain == null ? null : v.max_dbz);
-      put('Radar', '目前位置 · ' + signal(d.available ? d.dbz : null) +
+      put('Radar', (position ? '目前位置' : town.value+'中心') + ' · ' + signal(d.available ? d.dbz : null) +
         '\n3公里範圍內 · ' + nearby(d.nearby) + '\n5公里範圍內 · ' + nearby(d.nearby_5km) +
         '\n' + time(d.updated_at));
     },'雷達資料讀取失敗');
@@ -148,10 +154,17 @@
   }
   el('Locate').onclick = () => {
     const id = ++locationRequest;
+    if (cleared) { map(); document.dispatchEvent(new Event('echo-refresh')); }
     cleared = false;
     position = null;
     stationName();
-    el('Signals').hidden = true;
+    put('Radar','定位後顯示附近回波');
+    put('Estimate','定位後顯示降雨預報');
+    requests.get('Radar')?.abort();
+    requests.get('Estimate')?.abort();
+    requests.delete('Radar');
+    requests.delete('Estimate');
+    document.dispatchEvent(new CustomEvent('echo-center'));
     put('Location','正在定位…');
     const failed = () => {
       if (id === locationRequest) put('Location','未取得定位，仍可使用鄉鎮選單查看天氣。');
@@ -160,13 +173,14 @@
     navigator.geolocation.getCurrentPosition(p => {
       if (id !== locationRequest) return;
       position = p.coords;
+      document.dispatchEvent(new CustomEvent('echo-center',{detail:position}));
       put('Location','以下降雨訊號依裝置目前位置顯示');
       stationName();
       signals();
     },failed,{timeout:12000});
   };
   function map() {
-    if (!el('Map').open) return;
+    el('Pictures').hidden = false;
     el('Image').hidden = true;
     el('Legend').replaceChildren();
     put('Period','讀取中…');
@@ -186,8 +200,15 @@
       }
     },'降水預報讀取失敗');
   }
-  el('Map').ontoggle = map;
+
   town.onchange = () => {
+    locationRequest++;
+    position = null;
+    el('Signals').hidden = true;
+    put('Location','使用目前位置後，可查看所在地及周邊降雨訊號。');
+    for (const id of ['Radar','Estimate']) { requests.get(id)?.abort(); requests.delete(id); }
+    document.dispatchEvent(new CustomEvent('echo-center'));
+    if (cleared) { map(); signals(); document.dispatchEvent(new Event('echo-refresh')); }
     try { localStorage.setItem(key,town.value); } catch {}
     local();
   };
@@ -200,12 +221,15 @@
     requests.forEach(c => c.abort());
     requests.clear();
     el('Local').hidden = el('Signals').hidden = true;
-    el('Map').open = false;
+    el('Pictures').hidden = true;
     put('State','已清空，點「更新全部」重新載入。');
     put('Location','');
   });
   setInterval(() => {
-    if (!document.hidden && !cleared && el('Town').getClientRects().length) refresh();
+    if (!document.hidden && !cleared && el('Town').getClientRects().length) {
+      refresh();
+      document.dispatchEvent(new Event('echo-refresh'));
+    }
   },600000);
-  local();
+  refresh();
 })();

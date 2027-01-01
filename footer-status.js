@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const footer = document.querySelector('.site-info .eyebrow').parentElement;
   const names = {
     realtimeStatus:'狀態', radarStatus:'雷達回波', lightningStatus:'落雷資料',
@@ -30,3 +30,42 @@
     sync();
   }
 })();
+
+// Move the existing controls after the footer and chapter headings are ready.
+for (const button of document.querySelectorAll('button.compact-refresh')) {
+  if (button.id === 'foRefresh') {
+    button.title = '更新鄉鎮預報';
+    button.setAttribute('aria-label',button.title);
+    continue;
+  }
+  const parent = button.parentElement;
+  const all = button.id === 'refreshRealtimeBtn';
+  const chart = button.id === 'loadBtn';
+  const heading = all ? document.querySelector('#nowWeather h2')
+    : chart ? document.querySelector('#chartTitle')
+    : button.closest('.realtime-card-header')?.querySelector('h3')
+      || button.closest('.chapter-overview')?.querySelector('h2')
+      || button.closest('main')?.querySelector('.chapter-map');
+  if (!heading) continue;
+  button.title = all ? '更新全部即時天氣資料' : chart ? '更新互動折線圖' : '更新' + heading.firstChild.textContent.trim();
+  button.setAttribute('aria-label',button.title);
+  if (heading.matches('.chapter-map')) {
+    const label = document.createElement('span');
+    label.append(...heading.childNodes);
+    heading.append(label, button);
+    if (button.id === 'taiwanReloadRankingBtn') {
+      const county = document.getElementById('taiwanRankingCounty');
+      county.setAttribute('aria-label','縣市');
+      heading.append(county);
+    }
+  } else {
+    const row = heading.closest('.realtime-card-header,.chart-header') || heading.parentElement;
+    row.classList.add('refresh-row');
+    row.append(button);
+  }
+  if (parent.matches('.control.buttons,.marine-update-row') && !parent.childElementCount) {
+    const panel = parent.closest('.panel');
+    parent.remove();
+    if (panel && !panel.querySelector('.controls > *') && panel.children.length === 1 && panel.firstElementChild.matches('.controls')) panel.hidden = true;
+  }
+}

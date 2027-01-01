@@ -1,4 +1,6 @@
-﻿import { addWeatherBase } from "./weather-base.js";
+﻿import { updateEcho, clearEcho } from './town-echo.js';
+document.addEventListener('echo-refresh',loadRadarComposite);
+import { addWeatherBase } from "./weather-base.js";
 ﻿const metricConfigs = {
   TX01: { label: "氣溫 (°C)", mode: "mean", color: "#5be4a8", index: 2 },
   PP01: { label: "降雨量 (mm)", mode: "sum", color: "#4ea3ff", index: 5 },
@@ -64,7 +66,6 @@ const dom = {
   changhuaAlertTownList: document.getElementById("changhuaAlertTownList"),
   changhuaAlertMap: document.getElementById("changhuaAlertMap"),
   changhuaAlertTableTitle: document.getElementById("changhuaAlertTableTitle"),
-  changhuaAlertTableCount: document.getElementById("changhuaAlertTableCount"),
   changhuaAlertValueHeader: document.getElementById("changhuaAlertValueHeader"),
   changhuaAlertTableBody: document.getElementById("changhuaAlertTableBody"),
   taiwanRankingMetric: document.getElementById("taiwanRankingMetric"),
@@ -221,7 +222,7 @@ const rankingState = {
   activeRow: null,
   activeMarker: null,
   sortDir: "desc",
-  page: 1,
+  expanded: false,
   countyCodeMap: null,
 };
 
@@ -246,7 +247,7 @@ const taiwanRankingState = {
   activeRow: null,
   activeMarker: null,
   sortDir: "desc",
-  page: 1,
+  expanded: false,
   countyCodeMap: null,
 };
 
@@ -259,7 +260,7 @@ const disasterState = {
   activeRow: null,
   activeMarker: null,
   sortDir: "desc",
-  page: 1,
+  expanded: false,
   countyCodeMap: null,
 };
 
@@ -272,7 +273,7 @@ const healthState = {
   activeRow: null,
   activeMarker: null,
   sortDir: "desc",
-  page: 1,
+  expanded: false,
   countyCodeMap: null,
   timelineKeys: [],
   timelineEntries: new Map(),
@@ -326,7 +327,7 @@ const marineState = {
   map: null,
   townLayer: null,
   selectedTownName: "",
-  activeMetric: "tide",
+  activeMetric: "windSpeed",
   forecastError: "",
   metricChart: null,
   detailMetricChart: null,
@@ -951,7 +952,6 @@ const changhuaAlertView = {
     typeList: dom.changhuaAlertTypeList,
     townList: dom.changhuaAlertTownList,
     tableTitle: dom.changhuaAlertTableTitle,
-    tableCount: dom.changhuaAlertTableCount,
     valueHeader: dom.changhuaAlertValueHeader,
     tableBody: dom.changhuaAlertTableBody,
     reloadBtn: dom.changhuaAlertReloadBtn,
@@ -1787,8 +1787,9 @@ function initRealtimeMap() {
 
 function initRadarMap() {
   if (!dom.radarMap || realtimeState.radarMap) return;
-  realtimeState.radarMap = L.map("radarMap", { zoomControl: true }).setView([23.7, 121], 7);
+  realtimeState.radarMap = L.map("radarMap", { zoomControl: true, zoomSnap: 0.1 }).fitBounds(TAIWAN_MAIN_ISLAND_BOUNDS,{padding:[10,10]});
   addWeatherBase(realtimeState.radarMap, 10);
+  watchIslandSize(realtimeState.radarMap);
   realtimeState.radarMap.createPane("radarTownBoundaryPane");
   realtimeState.radarMap.getPane("radarTownBoundaryPane").style.zIndex = 440;
   loadRadarTownBoundaries();
@@ -1816,8 +1817,9 @@ async function loadRadarTownBoundaries() {
 
 function initLightningMap() {
   if (!dom.lightningMap || realtimeState.lightningMap) return;
-  realtimeState.lightningMap = L.map("lightningMap", { zoomControl: true, preferCanvas: true });
+  realtimeState.lightningMap = L.map("lightningMap", { zoomControl: true, zoomSnap: 0.1, preferCanvas: true });
   addWeatherBase(realtimeState.lightningMap, 10);
+  watchIslandSize(realtimeState.lightningMap);
   realtimeState.lightningMap.createPane("lightningTownBoundaryPane");
   realtimeState.lightningMap.getPane("lightningTownBoundaryPane").style.zIndex = 440;
   loadLightningTownBoundaries();
@@ -1882,6 +1884,7 @@ async function refreshRealtimeAll() {
 }
 
 function clearRealtimeDisplay() {
+  clearEcho();
   if (dom.alertList) dom.alertList.innerHTML = "";
   if (dom.forecastSlots) dom.forecastSlots.innerHTML = "";
   if (dom.typhoonLiveList) dom.typhoonLiveList.innerHTML = "";
@@ -3109,6 +3112,7 @@ function initRankingViews() {
 function initChanghuaAlertView() {
   if (!changhuaAlertView.dom.map) return;
   initRankingMap(changhuaAlertView);
+  new ResizeObserver(() => fitAlertCounty(changhuaAlertView)).observe(changhuaAlertView.dom.map);
   changhuaAlertView.dom.reloadBtn?.addEventListener("click", loadChanghuaAlertTab);
   changhuaAlertView.dom.valueHeader?.addEventListener("click", () => {
     changhuaAlertView.state.sortDir = changhuaAlertView.state.sortDir === "desc" ? "asc" : "desc";
@@ -3127,11 +3131,11 @@ function bindRankingViewEvents(view) {
   if (!view?.dom) return;
   view.dom.reloadBtn?.addEventListener("click", () => loadRankingData(view));
   view.dom.metric?.addEventListener("change", () => {
-    view.state.page = 1;
+    view.state.expanded = false;
     loadRankingData(view);
   });
   view.dom.countySelect?.addEventListener("change", () => {
-    view.state.page = 1;
+    view.state.expanded = false;
     loadRankingData(view);
   });
   view.dom.valueHeader?.addEventListener("click", () => {
@@ -3174,103 +3178,84 @@ function isDailyTempDiffMetric(metricKey) {
 }
 
 const metricCategories = [
-  { id: "temp", label: "溫度", keys: ["temp", "apparent", "tempDailyLow", "tempDailyHigh", "tempHighLow", "dailyTempDiff", "thi"] },
-  { id: "rain_hum", label: "降雨&溼度", keys: ["humidity", "rain", "rain3hr", "rain24hr", "dailyRain", "lightning"] },
-  { id: "wind", label: "風", keys: ["wind", "gust"] },
-  { id: "air", label: "空品", keys: ["aqi", "pm25", "pm10", "o3", "pm1Airbox", "pm25Airbox", "pm10Airbox"] },
-  { id: "visibility", label: "能見度", keys: ["visibility"] }
+  ['溫度',['temp','apparent','tempDailyHigh','tempDailyLow','tempHighLow','dailyTempDiff','thi'],'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 10v8M18 5h3M18 9h2'],
+  ['降雨',['rain','rain3hr','rain24hr','dailyRain'],'M6 13a4 4 0 0 1 0-8A6 6 0 0 1 17 6a4 4 0 0 1 1 7ZM7 16l-2 4m8-4-3 6m9-6-2 4'],
+  ['相對溼度',['humidity'],'M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM9 15q0 3 3 3'],
+  ['風力',['wind','gust'],'M2 8h12a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M3 16h10a3 3 0 1 1-3 3'],
+  ['落雷',['lightning'],'M14 2 4 14h7l-1 8 10-13h-7z'],
+  ['空氣品質',['aqi','pm25','pm10','o3'],'M4 20 17 7M6 17C0 4 17 6 21 3q0 20-15 14Z'],
+  ['空氣盒子',['pm1Airbox','pm25Airbox','pm10Airbox'],'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M6 12l3 2'],
+  ['能見度',['visibility'],'M2 12Q12-3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0']
 ];
 
 function renderMetricButtonList(selectEl, metricKeys) {
-  const control = selectEl.closest(".control");
-  if (!control) return;
-  control.classList.add("metric-control");
-  
-  let container = control.querySelector(".metric-filter-container");
-  if (!container) {
-    container = document.createElement("div");
-    container.className = "metric-filter-container";
-    selectEl.insertAdjacentElement("afterend", container);
+  const rail = selectEl.closest('main').querySelector('.metric-rail');
+  const panel = selectEl.closest('.panel');
+  selectEl.closest('.control').style.display = 'none';
+  if (!panel.querySelector('#taiwanRankingCounty')) panel.style.display = 'none';
+  const groups = [];
+  function open(target) {
+    for (const {group,trigger} of groups) {
+      group.classList.toggle('expanded', group === target);
+      if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded',String(group === target));
+    }
   }
-  
-  let catList = container.querySelector(".metric-category-list");
-  if (!catList) {
-    catList = document.createElement("div");
-    catList.className = "alert-filter-list metric-category-list";
-    container.appendChild(catList);
-  }
-  
-  let list = container.querySelector(".metric-button-list");
-  if (!list) {
-    list = document.createElement("div");
-    list.className = "metric-button-list alert-town-list";
-    container.appendChild(list);
-  }
-  
-  const oldList = control.querySelector(":scope > .metric-button-list");
-  if (oldList) oldList.remove();
-
-  selectEl.classList.add("metric-select-hidden");
-  
-  const activeValue = selectEl.value;
-  let activeCatId = metricCategories.find(c => c.keys.includes(activeValue))?.id || metricCategories[0].id;
-
-  function renderSubItems(catId) {
-    const cat = metricCategories.find(c => c.id === catId);
-    if (!cat) return;
-    const availableKeys = cat.keys.filter(k => metricKeys.includes(k));
-    list.innerHTML = availableKeys
-      .map((key) => {
-        const metric = rankingMetrics[key];
-        if (!metric) return "";
-        const active = key === selectEl.value ? " active" : "";
-        const label = compactMetricLabels[key] || metric.label;
-        return `<button class="metric-filter-btn${active}" type="button" data-metric-key="${sanitizeText(key)}">${sanitizeText(label)}</button>`;
-      })
-      .join("");
-      
-    list.querySelectorAll("[data-metric-key]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextValue = btn.dataset.metricKey || "";
-        if (!nextValue || selectEl.value === nextValue) return;
-        selectEl.value = nextValue;
-        list.querySelectorAll(".metric-filter-btn").forEach((item) => item.classList.toggle("active", item === btn));
-        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-    });
-  }
-
-  const availableCategories = metricCategories.filter(cat => cat.keys.some(k => metricKeys.includes(k)));
-  catList.innerHTML = availableCategories
-    .map(cat => {
-      const active = cat.id === activeCatId ? " active" : "";
-      return `<button class="alert-filter-btn metric-category-btn${active}" type="button" data-cat-id="${cat.id}">${sanitizeText(cat.label)}</button>`;
-    })
-    .join("");
-    
-  catList.querySelectorAll("[data-cat-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const catId = btn.dataset.catId;
-      catList.querySelectorAll(".metric-category-btn").forEach((item) => item.classList.toggle("active", item === btn));
-      
-      const cat = metricCategories.find(c => c.id === catId);
-      const availableKeys = cat.keys.filter(k => metricKeys.includes(k));
-      
-      if (!availableKeys.includes(selectEl.value) && availableKeys.length > 0) {
-        selectEl.value = availableKeys[0];
-        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+  function sync() {
+    for (const {keys,trigger,group} of groups) {
+      trigger.classList.toggle('selected',keys.includes(selectEl.value));
+      for (const option of group.querySelectorAll('[data-metric-key]')) {
+        option.setAttribute('aria-pressed',String(option.dataset.metricKey === selectEl.value));
       }
-      renderSubItems(catId);
-    });
-  });
-
-  renderSubItems(activeCatId);
+    }
+  }
+  function choose(key) {
+    open(null);
+    if (selectEl.value === key) return;
+    selectEl.value = key;
+    selectEl.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  for (const [label,items,path] of metricCategories) {
+    const keys = items.filter(key => metricKeys.includes(key));
+    if (!keys.length) continue;
+    const group = document.createElement('div');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-label',label);
+    trigger.innerHTML = `<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+    const list = document.createElement('div');
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    list.append(heading);
+    group.append(trigger,list);
+    rail.append(group);
+    groups.push({keys,trigger,group});
+    if (keys.length === 1) trigger.onclick = () => choose(keys[0]);
+    else {
+      trigger.setAttribute('aria-expanded','false');
+      trigger.onclick = e => open(group.matches('.expanded') && (!e.detail || e.pointerType === 'touch') ? null : group);
+      for (const key of keys) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.dataset.metricKey = key;
+        option.textContent = compactMetricLabels[key] || rankingMetrics[key].label;
+        option.onclick = () => { trigger.focus({preventScroll:true}); choose(key); };
+        list.append(option);
+      }
+    }
+    group.onpointerenter = e => { if (e.pointerType === 'mouse') open(group); };
+    group.onpointerleave = e => { if (e.pointerType === 'mouse') open(null); };
+    group.onkeydown = e => { if (e.key === 'Escape') { open(null); trigger.focus(); } };
+  }
+  document.addEventListener('pointerdown',e => { if (!rail.contains(e.target)) open(null); });
+  rail.onfocusout = e => { if (!rail.contains(e.relatedTarget)) open(null); };
+  selectEl.addEventListener('change',sync);
+  sync();
 }
 
 function toggleRankingSort(view, metricKey) {
   if (!view) return;
   view.state.sortDir = view.state.sortDir === "desc" ? "asc" : "desc";
-  view.state.page = 1;
+  view.state.expanded = false;
   renderRankingTable(view.state.entries, metricKey, view);
 }
 
@@ -3357,7 +3342,7 @@ function buildHealthMetricOptions(selectEl) {
 
 function buildCountySelect(view) {
   if (!view?.dom?.countySelect) return;
-  const opts = ['<option value="*">全台灣</option>'];
+  const opts = ['<option value="*">全部縣市</option>'];
   const addedGroups = new Set();
   CWA_COUNTIES.forEach((county) => {
     const groupName = getCountyGroupName(county);
@@ -3375,7 +3360,7 @@ function buildCountySelect(view) {
   } else {
     view.dom.countySelect.value = "*";
   }
-  renderCountyButtonList(view.dom.countySelect);
+
 }
 
 function getCountyGroupName(county) {
@@ -3387,43 +3372,6 @@ function getCountyFilterTargets(filterValue) {
   const normalized = normalizeCountyName(filterValue || "");
   if (!normalized || normalized === "*") return [];
   return COUNTY_GROUPS[normalized] || [normalized];
-}
-
-function formatCountyButtonLabel(value, text) {
-  const normalized = normalizeCountyName(value || text || "");
-  if (!normalized || normalized === "*") return "全臺";
-  if (COUNTY_GROUPS[normalized]) return normalized;
-  return normalized.replace(/[縣市]$/, "");
-}
-
-function renderCountyButtonList(selectEl) {
-  const control = selectEl.closest(".control");
-  if (!control) return;
-  control.classList.add("county-control");
-  let list = control.querySelector(".county-button-list");
-  if (!list) {
-    list = document.createElement("div");
-    list.className = "county-button-list";
-    selectEl.insertAdjacentElement("afterend", list);
-  }
-  selectEl.classList.add("county-select-hidden");
-  const options = Array.from(selectEl.options || []);
-  list.innerHTML = options
-    .map((option) => {
-      const active = option.value === selectEl.value ? " active" : "";
-      const label = formatCountyButtonLabel(option.value, option.textContent);
-      return `<button class="county-filter-btn${active}" type="button" data-county-value="${sanitizeText(option.value)}">${sanitizeText(label)}</button>`;
-    })
-    .join("");
-  list.querySelectorAll("[data-county-value]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const nextValue = btn.dataset.countyValue || "";
-      if (!nextValue || selectEl.value === nextValue) return;
-      selectEl.value = nextValue;
-      list.querySelectorAll(".county-filter-btn").forEach((item) => item.classList.toggle("active", item === btn));
-      selectEl.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  });
 }
 
 function initDisasterView() {
@@ -3463,7 +3411,7 @@ function bindDisasterViewEvents() {
   if (!disasterView?.dom) return;
   disasterView.dom.reloadBtn?.addEventListener("click", loadDisasterData);
   disasterView.dom.metric?.addEventListener("change", () => {
-    disasterView.state.page = 1;
+    disasterView.state.expanded = false;
     loadDisasterData();
   });
   disasterView.dom.valueHeader?.addEventListener("click", () => {
@@ -3480,18 +3428,18 @@ function bindHealthViewEvents() {
     loadHealthData();
   });
   healthView.dom.mode?.addEventListener("change", () => {
-    healthView.state.page = 1;
+    healthView.state.expanded = false;
     stopHealthTimelinePlayback();
     toggleHealthTimelineControls();
     loadHealthData();
   });
   healthView.dom.metric?.addEventListener("change", () => {
-    healthView.state.page = 1;
+    healthView.state.expanded = false;
     stopHealthTimelinePlayback();
     loadHealthData();
   });
   healthView.dom.window?.addEventListener("change", () => {
-    healthView.state.page = 1;
+    healthView.state.expanded = false;
     stopHealthTimelinePlayback();
     loadHealthData();
   });
@@ -3506,7 +3454,7 @@ function bindHealthViewEvents() {
   healthView.dom.playBtn?.addEventListener("click", toggleHealthTimelinePlayback);
   healthView.dom.valueHeader?.addEventListener("click", () => {
     healthView.state.sortDir = healthView.state.sortDir === "desc" ? "asc" : "desc";
-    healthView.state.page = 1;
+    healthView.state.expanded = false;
     renderRankingTable(healthView.state.entries, healthView.dom.metric.value, healthView);
   });
 }
@@ -3578,6 +3526,12 @@ function bindTownForecastEvents() {
     syncTownForecastFrame();
   });
   dom.townForecastTimelinePlayBtn?.addEventListener("click", toggleTownForecastPlayback);
+  new ResizeObserver(() => {
+    if (dom.townForecastMap.clientWidth) ensureTownForecastMapSized();
+  }).observe(dom.townForecastMap);
+  new MutationObserver(() => {
+    if (dom.townForecastTimelineWrap.closest('[hidden]')) stopTownForecastPlayback();
+  }).observe(document.getElementById('foTimelinePanel'), {attributes:true,attributeFilter:['hidden']});
   dom.townForecastReloadBtn?.addEventListener("click", loadTownForecastData);
 }
 
@@ -3635,17 +3589,13 @@ const TOWN_FORECAST_INFO_ORDER = [
   "pop",
   "comfort",
   "uvIndex",
-  "maxTemperature",
-  "minTemperature",
-  "maxApparentTemperature",
-  "minApparentTemperature",
   "windSpeed",
   "qpesumsRain",
 ];
 
 function initTownForecastMap() {
   if (!dom.townForecastMap || townForecastState.map) return;
-  townForecastState.map = L.map(dom.townForecastMap.id, { zoomControl: true }).setView([23.98, 120.46], 10);
+  townForecastState.map = L.map(dom.townForecastMap.id, { zoomControl: true, zoomSnap: 0.1 }).setView([23.98, 120.46], 10);
   addWeatherBase(townForecastState.map, 12);
 }
 
@@ -4083,13 +4033,13 @@ function renderTownForecastMap() {
         color: selected ? "#0f172a" : "#2b3a55",
         weight: selected ? 2.5 : 1,
         fillOpacity: row ? 0.72 : 0.18,
-        fillColor: getTownForecastMetricColor(metricKey, row?.[metricKey]),
+        fillColor: getTownForecastMetricColor(metricKey, townForecastReading(row, metricKey).colorValue),
       };
     },
     onEachFeature: (feature, layer) => {
       const townName = normalizeIndustryTownName(feature?.properties?.[TOWN_NAME_FIELD] || "");
       const row = (townForecastState.townData || []).find((item) => item.townKey === townName);
-      const value = formatTownForecastValue(metricKey, row?.[metricKey]);
+      const value = townForecastReading(row, metricKey).text;
       layer.bindTooltip(
         `<strong>${sanitizeText(townName)}</strong>${sanitizeText(metric.label)}：${sanitizeText(value)}`,
         { sticky: true, className: "industry-map-tooltip" }
@@ -4187,7 +4137,6 @@ function renderTownForecastInfo() {
         <div class="industry-info-card"><span>資料時間</span><strong>${sanitizeText(formatObsTime(summary.time) || summary.time || "—")}</strong></div>
       </div>
       <div class="industry-text-card">
-        <p><strong>資料來源：</strong>${QPESUMS_FORECAST_DATASET}；地圖直接顯示原始格點值，單位 mm。</p>
       </div>
     `;
     renderTownForecastTimelineTable();
@@ -4209,23 +4158,22 @@ function renderTownForecastInfo() {
         <p class="subtitle">${sanitizeText(metric.label)}｜${sanitizeText(formatObsTime(town.dataTime) || town.dataTime || "—")}</p>
       </div>
       <div class="industry-risk-badge">
-        <span class="industry-risk-dot" style="background:${getTownForecastMetricColor(metricKey, town?.[metricKey])};"></span>
-        <span>${sanitizeText(formatTownForecastValue(metricKey, town?.[metricKey]))}</span>
+        <span class="industry-risk-dot" style="background:${getTownForecastMetricColor(metricKey, townForecastReading(town, metricKey).colorValue)};"></span>
+        <span>${sanitizeText(townForecastReading(town, metricKey).text)}</span>
       </div>
     </div>
     <div class="industry-info-grid">
       ${TOWN_FORECAST_INFO_ORDER.map((key) => {
-        const value = key === "qpesumsRain" ? qpesumsValue : town?.[key];
+        const value = key === "qpesumsRain" ? formatTownForecastValue(key, qpesumsValue) : townForecastReading(town, key).text;
         return `
         <div class="industry-info-card">
           <span>${sanitizeText(TOWN_FORECAST_METRICS[key].label)}</span>
-          <strong>${sanitizeText(formatTownForecastValue(key, value))}</strong>
+          <strong>${sanitizeText(value)}</strong>
         </div>
       `;
       }).join("")}
     </div>
     <div class="industry-text-card">
-      <p><strong>資料來源：</strong>${sanitizeText(townForecastState.activeForecastDataset || CHANGHUA_TOWN_FORECAST_DATASET)} 鄉鎮預報；QPESUMS 取自 ${QPESUMS_FORECAST_DATASET}。</p>
     </div>
   `;
   renderTownForecastTimelineTable();
@@ -4650,6 +4598,23 @@ function updateTownForecastDataTime() {
   dom.townForecastDataTime.textContent = townForecastState.latestTime ? `${townForecastState.latestTime}｜${suffix}` : suffix;
 }
 
+function townForecastReading(row, key) {
+  const value = row?.[key];
+  const standard = {colorValue:value, text:formatTownForecastValue(key, value)};
+  if (key !== "temperature" && key !== "apparentTemperature") return standard;
+  const suffix = key === "temperature" ? "Temperature" : "ApparentTemperature";
+  const read = v => v == null || v === "" ? null : toNumber(v);
+  const low = read(row?.["min" + suffix]);
+  const high = read(row?.["max" + suffix]);
+  const hasLow = Number.isFinite(low), hasHigh = Number.isFinite(high);
+  if (!hasLow && !hasHigh) return standard;
+  const fmt = n => formatTownForecastValue(key, n);
+  const range = hasLow && hasHigh ? fmt(low) + "～" + fmt(high)
+    : hasLow ? "最低 " + fmt(low) : "最高 " + fmt(high);
+  if (Number.isFinite(read(value))) return {colorValue:value, text:standard.text + "（" + range + "）"};
+  return {colorValue:hasLow && hasHigh ? (low + high) / 2 : hasLow ? low : high, text:range};
+}
+
 function getTownForecastMetricColor(metricKey, value) {
   const metric = TOWN_FORECAST_METRICS[metricKey] || TOWN_FORECAST_METRICS.temperature;
   const config = buildTownForecastColorbarConfig(metricKey);
@@ -4674,7 +4639,7 @@ function fitTownForecastBounds() {
   if (!townForecastState.map || !townForecastState.townGeo) return;
   const bounds = L.geoJSON(townForecastState.townGeo).getBounds();
   if (bounds.isValid()) {
-    townForecastState.map.fitBounds(bounds, { padding: [20, 20], maxZoom: 11, animate: false });
+    townForecastState.map.fitBounds(bounds, { padding: [12, 12], animate: false });
   }
 }
 
@@ -6111,8 +6076,15 @@ function isLightningMetric(metricKey) {
 
 function initRankingMap(view) {
   if (!view?.dom?.map || view.state.map) return;
-  view.state.map = L.map(view.dom.map.id, { zoomControl: true }).setView(view.mapCenter, view.mapZoom);
+  view.state.map = L.map(view.dom.map.id, { zoomControl: true, zoomSnap: 0.1 }).setView(view.mapCenter, view.mapZoom);
   addWeatherBase(view.state.map, 12);
+  if (view !== changhuaAlertView) {
+    new ResizeObserver(() => {
+      if (!view.dom.map.clientWidth) return;
+      view.state.map.invalidateSize({pan:false});
+      focusViewOnCounty(view);
+    }).observe(view.dom.map);
+  }
 }
 
 function ensureRankingMapSized(view) {
@@ -6125,6 +6097,7 @@ async function ensureRankingGeo(view) {
   const res = await fetch(view.geojsonUrl);
   if (!res.ok) throw new Error("無法載入邊界資料");
   view.state.townGeo = await res.json();
+  if (view !== changhuaAlertView) focusViewOnCounty(view);
   if (!view.state.countyCodeMap) {
     view.state.countyCodeMap = buildCountyCodeMap(view.state.townGeo);
   }
@@ -6631,13 +6604,11 @@ function renderRankingTable(entries, metricKey, view) {
     view.dom.valueHeader.textContent = formatRankingHeader(metricKey, metric);
   }
   const sorted = sortEntries(entries, view.state.sortDir);
-  const pageSize = 50;
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  if (view.state.page > totalPages) view.state.page = totalPages;
-  const start = (view.state.page - 1) * pageSize;
-  const pageEntries = sorted.slice(start, start + pageSize);
-  const rows = pageEntries.map((entry, idx) => {
-    const rank = view.state.sortDir === "desc" ? start + idx + 1 : sorted.length - (start + idx);
+  const limit = 10;
+  if (sorted.length <= limit) view.state.expanded = false;
+  const visibleEntries = view.state.expanded ? sorted : sorted.slice(0,limit);
+  const rows = visibleEntries.map((entry, idx) => {
+    const rank = view.state.sortDir === "desc" ? idx + 1 : sorted.length - (idx);
     const valueText = isHealthMetric(metricKey)
       ? formatHealthValue(entry, metric)
       : formatRankingEntryValue(metricKey, entry, metric);
@@ -6659,7 +6630,7 @@ function renderRankingTable(entries, metricKey, view) {
     const townText = view.showTownColumn ? entry.town || "—" : null;
     const alertText = view.key === "disaster" ? formatDisasterLevel(metricKey, entry.value) : view.key === "health" ? formatHealthWarningText(entry) : null;
     const selected = view.key === "health" && getAreaKey(entry, view) === view.state.timelineTown;
-    return `<tr data-rank-idx="${start + idx}" class="${selected ? "ranking-row--active" : ""}" style="--row-hover:${rowHover};">
+    return `<tr data-rank-idx="${idx}" class="${selected ? "ranking-row--active" : ""}" style="--row-hover:${rowHover};">
       <td>${rank}</td>
       <td>${sanitizeText(areaText)}</td>
       ${view.showTownColumn ? `<td>${sanitizeText(townText)}</td>` : ""}
@@ -6685,7 +6656,7 @@ function renderRankingTable(entries, metricKey, view) {
       highlightRankingRow(globalIdx, true, view);
     });
   });
-  renderPager(view, totalPages, sorted.length);
+  renderRankingToggle(view, metricKey, entries, limit);
 }
 
 function highlightRankingRow(index, panTo, view) {
@@ -6767,29 +6738,24 @@ function sortEntries(entries, dir) {
   return list;
 }
 
-function renderPager(view, totalPages, totalCount) {
-  if (!view?.dom?.pager) return;
-  const current = view.state.page;
-  const prevDisabled = current <= 1 ? "disabled" : "";
-  const nextDisabled = current >= totalPages ? "disabled" : "";
-  const safeTotal = Number.isFinite(totalCount) ? totalCount : 0;
-  view.dom.pager.innerHTML = `
-    <button class="pager-btn" data-page="prev" ${prevDisabled}>上一頁</button>
-    <span>第 ${current} / ${totalPages} 頁</span>
-    <span class="pager-total">共 ${safeTotal} 筆</span>
-    <button class="pager-btn" data-page="next" ${nextDisabled}>下一頁</button>
-  `;
-  view.dom.pager.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (btn.dataset.page === "prev" && view.state.page > 1) {
-        view.state.page -= 1;
-      }
-      if (btn.dataset.page === "next" && view.state.page < totalPages) {
-        view.state.page += 1;
-      }
-      renderRankingTable(view.state.entries, view.dom.metric.value, view);
-    });
-  });
+function renderRankingToggle(view, metricKey, entries, limit) {
+  const {pager,tableBody} = view.dom;
+  if (!pager) return;
+  if (entries.length <= limit) {
+    pager.replaceChildren();
+    return;
+  }
+  const button = pager.firstElementChild || document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-controls',tableBody.id);
+  button.setAttribute('aria-expanded',String(view.state.expanded));
+  button.textContent = view.state.expanded ? '▲ 收合' : `▼ 顯示其餘 ${entries.length-limit} 筆`;
+  button.onclick = () => {
+    view.state.expanded = !view.state.expanded;
+    renderRankingTable(entries,metricKey,view);
+    if (!view.state.expanded) button.scrollIntoView({block:'nearest'});
+  };
+  if (!button.parentElement) pager.append(button);
 }
 
 function buildCountyCodeMap(geo) {
@@ -6805,9 +6771,14 @@ function buildCountyCodeMap(geo) {
 }
 
 function focusViewOnCounty(view) {
-  if (!view?.state?.map || !view?.state?.townGeo) return;
-  if (!view.countyFilter) {
-    view.state.map.setView(view.mapCenter, view.mapZoom);
+  const {map,townGeo} = view.state;
+  if (!map || !view.dom.map.clientWidth) return;
+  const fit = bounds => map.fitBounds(bounds,{padding:[12,12],animate:false});
+  if (!view.countyFilter) return fit(TAIWAN_MAIN_ISLAND_BOUNDS);
+  if (!townGeo) return;
+  if (view.key === 'changhua' || view.key === 'health') {
+    const county = L.geoJSON(townGeo).getBounds();
+    if (county.isValid()) fit(county);
     return;
   }
   const targets = getCountyFilterTargets(view.countyFilter);
@@ -6827,7 +6798,7 @@ function focusViewOnCounty(view) {
     }
   });
   if (matched) {
-    view.state.map.fitBounds(bounds, { padding: [20, 20] });
+    fit(bounds);
   } else {
     view.state.map.setView(view.mapCenter, view.mapZoom);
   }
@@ -7735,6 +7706,7 @@ async function loadRadarComposite() {
     setRadarStatus(timeText ? `更新時間：${formatObsTime(timeText) || timeText}` : "已更新雷達回波");
   } catch (err) {
     console.error(err);
+    clearEcho("雷達資料讀取失敗");
     setRadarStatus(err.message || "雷達資料讀取失敗");
   }
 }
@@ -7972,9 +7944,17 @@ function findLightningAlertPoints(lightning, options = {}) {
     .sort((a, b) => a.distanceKm - b.distanceKm || (a.ageMinutes ?? Infinity) - (b.ageMinutes ?? Infinity));
 }
 
+function watchIslandSize(map) {
+  map.on("resize", () => {
+    if (map.getContainer().clientWidth) {
+      map.fitBounds(TAIWAN_MAIN_ISLAND_BOUNDS, { padding: [10, 10], animate: false });
+    }
+  });
+}
+
 function resetLightningMapView() {
   if (!realtimeState.lightningMap) return;
-  realtimeState.lightningMap.fitBounds(TAIWAN_MAIN_ISLAND_BOUNDS, { padding: [18, 18] });
+  realtimeState.lightningMap.fitBounds(TAIWAN_MAIN_ISLAND_BOUNDS, { padding: [10, 10] });
 }
 
 function updateLightningSummary(points = []) {
@@ -8013,6 +7993,7 @@ async function fetchRadarFileDataset(datasetId) {
 
 function renderRadarOverlay(radar) {
   const canvas = buildRadarCanvas(radar);
+  updateEcho(canvas, radar, RADAR_LEVELS, RADAR_COLORS);
   const halfGrid = radar.gridResolution / 2;
   const bounds = [
     [radar.startLat - halfGrid, radar.startLon - halfGrid],
@@ -9107,45 +9088,61 @@ function renderChanghuaAlertTab() {
   renderChanghuaAlertTable();
 }
 
-function renderChanghuaAlertFilters() {
-  const view = changhuaAlertView;
-  const grouped = groupAlertItems(view.state.alerts);
-  if (view.dom.typeList) {
-    if (!grouped.size) {
-      view.dom.typeList.innerHTML = `<span class="hint">目前無即時預警</span>`;
-    } else {
-      view.dom.typeList.innerHTML = Array.from(grouped.entries())
-        .map(([type, towns]) => {
-          const active = type === view.state.selectedType ? " active" : "";
-          return `<button class="alert-filter-btn${active}" type="button" data-alert-type="${sanitizeText(type)}">${sanitizeText(type)}：${towns.size}</button>`;
-        })
-        .join("");
-      view.dom.typeList.querySelectorAll("[data-alert-type]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          view.state.selectedType = btn.dataset.alertType || "";
-          view.state.selectedTown = "";
-          renderChanghuaAlertTab();
-        });
-      });
-    }
+function alertIcon(type, key) {
+  const icons = {
+    wind:'M2 8h12a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M3 16h10a3 3 0 1 1-3 3',
+    gust:'M2 7h13l-3-3m3 3-3 3M5 14h17l-4-4m4 4-4 4M2 19h9',
+    cold:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3',
+    hot:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+    lightning:'M14 2 4 14h7l-1 8 10-13h-7z',
+    humidity:'M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM9 15q0 3 3 3',
+    aqi:'M4 20 17 7M6 17C0 4 17 6 21 3q0 20-15 14Z',
+    fallback:'M12 3 2 21h20ZM12 10v4m0 3v.1'
+  };
+  if (key === 'pm25' || key === 'pm25Airbox') {
+    return '<strong aria-hidden="true" style="font:700 11px/1 Arial,sans-serif;white-space:nowrap">PM2.5</strong>';
   }
+  const code = {pm10:'10',pm10Airbox:'10',o3:'O₃',
+    rain:'1h',rain3hr:'3h',rain24hr:'24h'}[key];
+  const path = type.includes('低溫') ? icons.cold : type.includes('高溫') ? icons.hot : icons[key];
+  const shape = code ? '<text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">'+code+'</text>' : '<path d="'+(path || icons.fallback)+'"/>';
+  return '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg>';
+}
 
-  const towns = view.state.selectedType && grouped.has(view.state.selectedType)
-    ? Array.from(grouped.get(view.state.selectedType)).sort((a, b) => a.localeCompare(b, "zh-Hant"))
-    : [];
-  if (view.dom.townList) {
-    view.dom.townList.innerHTML = towns.length
-      ? [`<button class="alert-town-btn${view.state.selectedTown ? "" : " active"}" type="button" data-alert-town="">全部鄉鎮</button>`]
-          .concat(towns.map((town) => `<button class="alert-town-btn${town === view.state.selectedTown ? " active" : ""}" type="button" data-alert-town="${sanitizeText(town)}">${sanitizeText(town)}</button>`))
-          .join("")
-      : "";
-    view.dom.townList.querySelectorAll("[data-alert-town]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        view.state.selectedTown = btn.dataset.alertTown || "";
-        renderChanghuaAlertTab();
-      });
-    });
+function renderChanghuaAlertFilters() {
+  const {state,dom:{typeList,townList}} = changhuaAlertView;
+  const grouped = groupAlertItems(state.alerts);
+  const towns = Array.from(grouped.get(state.selectedType) || []).sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+  if (!towns.includes(state.selectedTown)) state.selectedTown = '';
+  townList.replaceChildren(new Option('全部鄉鎮',''),...towns.map(t=>new Option(t,t)));
+  townList.disabled = !towns.length;
+  townList.value = state.selectedTown;
+  townList.onchange = () => {
+    state.selectedTown = townList.value;
+    renderChanghuaAlertTab();
+  };
+  const focused = typeList.contains(document.activeElement);
+  typeList.replaceChildren();
+  for (const [type,affected] of grouped) {
+    const item = state.alerts.find(a=>a.type === type);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.alertType = type;
+    btn.setAttribute('aria-pressed',String(type === state.selectedType));
+    const label = type+'：'+affected.size+' 個鄉鎮';
+    btn.setAttribute('aria-label',label);
+    btn.innerHTML = alertIcon(type,item?.metricKey);
+    const hint = document.createElement('span');
+    hint.textContent = label;
+    btn.append(hint);
+    btn.onclick = () => {
+      state.selectedType = type;
+      state.selectedTown = '';
+      renderChanghuaAlertTab();
+    };
+    typeList.append(btn);
   }
+  if (focused) typeList.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 
 function renderChanghuaAlertMap() {
@@ -9163,7 +9160,6 @@ function renderChanghuaAlertMap() {
 
   const items = getSelectedChanghuaAlertItems();
   const townSet = new Set(items.map((item) => item.town));
-  const bounds = L.latLngBounds();
   view.state.townLayer = L.geoJSON(view.state.townGeo, {
     style: (feature) => {
       const town = getTownFeatureName(feature);
@@ -9186,8 +9182,6 @@ function renderChanghuaAlertMap() {
         view.state.selectedTown = town;
         renderChanghuaAlertTab();
       });
-      const b = layer.getBounds?.();
-      if (isAlertTown && b?.isValid()) bounds.extend(b);
     },
   }).addTo(map);
 
@@ -9218,17 +9212,19 @@ function renderChanghuaAlertMap() {
       renderChanghuaAlertTab();
     });
     marker.addTo(view.state.stationLayer);
-    bounds.extend([lat, lon]);
   });
 
-  if (bounds.isValid()) {
-    map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
-  } else {
-    map.setView(view.mapCenter, view.mapZoom);
-  }
+  fitAlertCounty(view);
 }
 
-function renderChanghuaAlertTable() {
+function fitAlertCounty(view) {
+  const bounds = view.state.townLayer?.getBounds();
+  if (!bounds?.isValid() || !view.dom.map.clientWidth) return;
+  view.state.map.invalidateSize({pan:false});
+  view.state.map.fitBounds(bounds, {padding:[12,12], animate:false});
+}
+
+function renderChanghuaAlertTable(expanded = false) {
   const view = changhuaAlertView;
   const items = getSelectedChanghuaAlertItems();
   const sortedItems = sortChanghuaAlertItems(items, view.state.sortDir);
@@ -9236,7 +9232,6 @@ function renderChanghuaAlertTable() {
     const townPart = view.state.selectedTown ? `｜${view.state.selectedTown}` : "";
     view.dom.tableTitle.textContent = `${view.state.selectedType || "彰化縣即時預警"}${townPart}`;
   }
-  if (view.dom.tableCount) view.dom.tableCount.textContent = items.length ? `${items.length} 筆` : "";
   if (view.dom.valueHeader) {
     const label = getChanghuaAlertValueHeaderLabel(items);
     const arrow = view.state.sortDir === "asc" ? "▲" : "▼";
@@ -9245,8 +9240,14 @@ function renderChanghuaAlertTable() {
     view.dom.valueHeader.setAttribute("aria-sort", view.state.sortDir === "desc" ? "descending" : "ascending");
   }
   if (!view.dom.tableBody) return;
+  const limit = 10;
+  const more = document.getElementById('alertMore');
+  more.hidden = sortedItems.length <= limit;
+  more.setAttribute('aria-expanded', String(expanded));
+  more.textContent = expanded ? '▲ 收合' : `▼ 顯示其餘 ${sortedItems.length - limit} 筆`;
+  more.onclick = () => renderChanghuaAlertTable(!expanded);
   view.dom.tableBody.innerHTML = items.length
-    ? sortedItems
+    ? sortedItems.slice(0, expanded ? sortedItems.length : limit)
         .map((item) => `<tr>
           <td>${sanitizeText(item.town)}</td>
           <td>${sanitizeText(item.name || item.type)}</td>
@@ -9358,7 +9359,7 @@ function initMarineView() {
   });
   dom.marineMetricButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      marineState.activeMetric = btn.dataset.marineMetric || "tide";
+      marineState.activeMetric = btn.dataset.marineMetric || "windSpeed";
       updateMarineMetricButtons();
       if (industryWeatherState.marineData) {
         renderMarineData(industryWeatherState.marineData);

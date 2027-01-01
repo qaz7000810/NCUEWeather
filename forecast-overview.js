@@ -7,8 +7,13 @@
   const metrics = {
     temperature:['氣溫','°C','#bd5108'], humidity:['溼度','%','#167150'],
     precipitation_probability:['降雨機率','%','#216f9f'], wind_speed:['風速','m/s','#755198'],
-    health:['健康'], air:['空品預報']
+    apparentTemperature:['體感溫度'], comfort:['舒適度指數'], uvIndex:['紫外線指數'],
+    qpesums:['1小時定量降水'], health:['健康'], air:['空品預報']
   };
+  const mapMetric = get('townForecastMetric');
+  const mapKeys = {precipitation_probability:'pop',wind_speed:'windSpeed'};
+  const report = () => metric === 'air' || metric === 'health';
+  const mapOnly = () => !report() && metrics[metric].length === 1;
   let mode = 'day1', metric = 'temperature', request, cache;
   const official = 'https://airtw.moenv.gov.tw/CHT/Forecast/Forecast_3days.aspx';
   const visible = () => panel.classList.contains('active');
@@ -19,18 +24,36 @@
     parent.append(item);
     return item;
   }
+  const icons = {
+    temperature:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 10v8M18 5h3M18 9h2',
+    humidity:'M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM9 15q0 3 3 3',
+    precipitation_probability:'M2 12a10 10 0 0 1 20 0Q17 9 12 12Q7 9 2 12ZM12 2V1m0 11v7a3 3 0 0 0 6 0',
+    wind_speed:'M2 8h12a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M3 16h10a3 3 0 1 1-3 3',
+    apparentTemperature:'M5 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M14 6h3a2 2 0 1 0-2-2M13 10h7M14 14h3a2 2 0 1 1-2 2',
+    comfort:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 9v1m8-1v1M8 15q4 5 8 0',
+    uvIndex:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
+    qpesums:'M6 13a4 4 0 0 1 0-8A6 6 0 0 1 17 6a4 4 0 0 1 1 7ZM7 16l-2 4m8-4-3 6m9-6-2 4',
+    health:'M12 21L3 12C-2 4 7 0 12 6C17 0 26 4 21 12ZM6 12h4l2-3 2 6 2-3h2',
+    air:'M4 20 17 7M6 17C0 4 17 6 21 3q0 20-15 14Z'
+  };
   function menu(id, entries, change) {
     for (const [key, label] of Object.entries(entries)) {
-      const button = add(get(id),'button',Array.isArray(label) ? label[0] : label);
+      const button = add(get(id),'button');
+      button.setAttribute('aria-label',label[0]);
+      button.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>';
+      add(button,'span',label[0]);
       button.type = 'button';
       button.value = key;
       button.onclick = () => { change(key); refresh(); };
     }
   }
   function controls() {
-    get('foDays').hidden = ['air','health'].includes(metric);
-    town.hidden = metric === 'air';
-    for (const button of document.querySelectorAll('#foDays button,#foMetrics button')) {
+    get('foDays').hidden = report() || metric === 'qpesums';
+    panel.classList.toggle('fo-report', report());
+    get('foTimelinePanel').hidden = report() || metric === 'qpesums';
+    body.hidden = mapOnly();
+    town.hidden = metric === 'air' || metric === 'qpesums';
+    for (const button of document.querySelectorAll('#foMetrics button')) {
       button.setAttribute('aria-pressed',String(button.value === mode || button.value === metric));
     }
   }
@@ -57,11 +80,16 @@
     area.setAttribute('aria-label',label);
     return area;
   }
-  function weather(data) {
+  const cardPanel = get('foCards');
+  let cardPath, cardTime;
+  function weather(data, path, cardsOnly = false) {
+    cardPanel.replaceChildren();
+    cardPath = path;
+    cardTime = Date.now();
     const rows = (data.rows || []).filter(r => Number.isFinite(stamp(r.time)))
       .sort((a,b) => stamp(a.time) - stamp(b.time)).map(slot);
-    if (!rows.length) return add(body,'p','目前沒有可用的預報時段。');
-    const cards = strip(body,'各時段天氣，左右滑動查看');
+    if (!rows.length) return add(cardPanel,'p','目前沒有可用的預報時段。');
+    const cards = strip(cardPanel,'各時段天氣，左右滑動查看');
     for (const r of rows) {
       const card = add(cards,'article','','fo-slot');
       add(card,'b',r.day + ' ' + r.week + '\n' + r.clock);
@@ -70,10 +98,8 @@
         /雲|陰|霧/.test(w) ? '☁' : /晴/.test(w) ? (r.night ? '☾' : '☀') : '—';
       add(card,'span',icon,'fo-icon').style.color = r.night ? '#755198' : '#c65b00';
       add(card,'span',w || '天氣暫缺');
-      add(card,'strong',number(r.temperature) !== null ? fmt(r.temperature,'°C') :
-        fmt(r.min_temperature,'') + '～' + fmt(r.max_temperature,'°C'));
-      add(card,'b','降雨 ' + fmt(r.precipitation_probability,'%')).style.color = '#216f9f';
     }
+    if (cardsOnly) return;
     if (metric === 'temperature' && rows.every(r => number(r.temperature) === null)) {
       graph(rows,'min_temperature','最低氣溫','°C','#216f9f');
       graph(rows,'max_temperature','最高氣溫','°C','#bd5108');
@@ -146,7 +172,7 @@
   function air(data) {
     add(body,'small','環境部空品區預報 · ' + (data.published_at || '').replace('T',' ').slice(0,16));
     if (data.available && data.rows?.length && !data.stale) {
-      const cards = strip(body,'空氣品質預報');
+      const cards = strip(cardPanel,'空氣品質預報');
       for (const row of data.rows) {
         const card = add(cards,'article','','fo-slot');
         add(card,'b',[row.date,row.period].filter(Boolean).join('\n'));
@@ -185,11 +211,22 @@
     controls();
     if (!visible()) return;
     const name = town.value;
+    const weatherPath = 'changhua/forecast/' + encodeURIComponent(name) + '?mode=' + mode;
     const path = metric === 'air' ? 'air/forecast' : metric === 'health' ? 'health/' + encodeURIComponent(name)
-      : 'changhua/forecast/' + encodeURIComponent(name) + '?mode=' + mode;
+      : weatherPath;
     request?.abort();
     const current = new AbortController();
     request = current;
+    if (cardPath !== weatherPath) cardPanel.textContent = '讀取預報中…';
+    if (path !== weatherPath && (force || cardPath !== weatherPath || Date.now()-cardTime >= 600000)) {
+      fetch('https://ncueweather-483111856232.asia-east1.run.app/api/v1/' + weatherPath,
+        {signal:AbortSignal.any([current.signal, AbortSignal.timeout(30000)])})
+        .then(res => res.json()).then(({data}) => {
+          if (town.value === name && weatherPath.endsWith('=' + mode) && ['air','health'].includes(metric)) weather(data,weatherPath,true);
+        }).catch(() => {
+          if (cardPath !== weatherPath && town.value === name && !current.signal.aborted) cardPanel.textContent = '逐時預報暫時無法載入';
+        });
+    }
     const timer = setTimeout(() => current.abort(),30000);
     const status = get('foStatus');
     body.replaceChildren();
@@ -209,9 +246,10 @@
         name + ' · ' + (metric === 'health' ? '健康預報' : data.label || '未來 ' + days[mode]);
       if (metric === 'air') air(data);
       else if (metric === 'health') health(data);
-      else weather(data);
+      else weather(data,weatherPath,mapOnly());
     } catch {
       if (current !== request) return;
+      if (path === weatherPath) { cardPath = null; cardPanel.textContent = '逐時預報暫時無法載入'; }
       cache = null;
       body.replaceChildren();
       status.textContent = '預報讀取失敗，請按「更新預報」重試。';
@@ -227,9 +265,14 @@
   }
   town.replaceChildren(...Array.from(home.children,group => group.cloneNode(true)));
   town.value = home.value;
+  const cardTown = get('foCardTown');
+  cardTown.replaceChildren(...Array.from(town.children, group => group.cloneNode(true)));
+  cardTown.value = town.value;
+  cardTown.onchange = () => select(home,cardTown.value);
+  get('foCardRefresh').onclick = () => refresh(true);
   town.onchange = () => select(home,town.value);
   home.addEventListener('change',() => {
-    town.value = home.value;
+    cardTown.value = town.value = home.value;
     select(mapTown,town.value);
     refresh();
   });
@@ -237,13 +280,21 @@
   new MutationObserver(() => select(mapTown,town.value)).observe(mapTown,{childList:true});
   mapMode.addEventListener('change',() => {
     if (days[mapMode.value] && mode !== mapMode.value) {
-      mode = mapMode.value;
+      duration.value = mode = mapMode.value;
       refresh();
     }
   });
-  menu('foDays',days,value => { mode = value; select(mapMode,value); });
-  menu('foMetrics',metrics,value => { metric = value; });
-  get('foRefresh').onclick = () => refresh(true);
+  const duration = get('foDays');
+  for (const [key,label] of Object.entries(days)) duration.add(new Option(label,key));
+  duration.onchange = () => select(mapMode,duration.value);
+  menu('foMetrics',metrics,value => {
+    metric = value;
+    controls();
+    if (report()) return;
+    select(mapMode,metric === 'qpesums' ? 'qpesums' : mode);
+    if (metric !== 'qpesums') select(mapMetric,mapKeys[metric] || metric);
+  });
+  get('townForecastReloadBtn').addEventListener('click', () => refresh(true));
   new MutationObserver(() => { if (visible()) refresh(); }).observe(panel,{attributes:true,attributeFilter:['class']});
   const check = () => {
     if (!document.hidden && visible() && !request && cache && Date.now()-cache.time >= 600000) refresh();

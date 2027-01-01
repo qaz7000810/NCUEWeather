@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
@@ -12,21 +12,22 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="./weather-cards.css" />
-  <link rel='stylesheet' href='./site-theme.css' />
-  <link rel='stylesheet' href='./current-weather.css' />
+  <link rel='stylesheet' href='./site-theme.css?v=legend1' />
+  <link rel='stylesheet' href='./current-weather.css?v=sunset01' />
   <link rel='stylesheet' href='./alert-overview.css' />
-  <link rel='stylesheet' href='./forecast-overview.css' />
+  <link rel='stylesheet' href='./forecast-overview.css?v=timeline2' />
   <link rel='stylesheet' href='./industry-overview.css' />
-  <link rel='stylesheet' href='./marine-overview.css' />
-  <link rel='stylesheet' href='./motion.css?v=189a7d1047'>
+  <link rel='stylesheet' href='./marine-overview.css?v=coast2' />
+  <link rel='stylesheet' href='./motion.css?v=sunset01'>
   <script defer src='./motion.js?v=0d00e86e74'></script>
-  <link rel="stylesheet" href="./chapters.css">
-  <script defer src="./chapters.js"></script>
+  <link rel="stylesheet" href="./chapters.css?v=compact2">
+  <script defer src="./chapters.js?v=groups1"></script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
   <script defer src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
   <script defer src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
   <link rel='stylesheet' href='./footer-status.css'>
-  <script defer src='./footer-status.js'></script>
+  <script defer src='./footer-status.js?v=county1'></script>
+  <link rel="stylesheet" href="./station-alerts.css?v=county1">
 </head>
 <body>
     <div class="sky-top">
@@ -50,8 +51,7 @@
     </div>
 
 <section class="sky-banner" aria-label="彰化天氣總覽">
-      <!-- Ilya Klimenko, Pexels https://www.pexels.com/video/5797856/ -->
-      <video muted loop playsinline preload="none" poster="./sky.jpg" aria-hidden="true" src="./sky.mp4"></video>
+      <video muted loop playsinline preload="none" poster="./sunset.jpg" aria-hidden="true" src="./sunset.mp4"></video>
       <div class="sky-copy"><span>CHANGHUA  /  TAIWAN</span><h1>彰化縣即時氣象與空品</h1><a href="#nowWeather">查看現在天氣 ↓</a></div>
     </section>
 
@@ -59,7 +59,7 @@
     <section class="panel">
       <div class="controls">
         <div class="control buttons">
-          <button id="refreshRealtimeBtn" class="primary">更新全部</button>
+          <button id="refreshRealtimeBtn" class="compact-refresh">更新</button>
           <button id="clearRealtimeBtn" class="ghost">清空</button>
         </div>
         <div class="control">
@@ -99,16 +99,24 @@
         </div>
       </div>
       <div id="nwLocation" role="status">使用目前位置後，可查看所在地及周邊降雨訊號。</div>
-      <div class="nw-grid" id="nwSignals" hidden>
-        <div><h3>雷達回波降雨訊號</h3><div id="nwRadar"></div></div>
-        <div><h3>未來一小時降雨訊號</h3><div id="nwEstimate"></div></div>
+      <div class="nw-grid" id="nwSignals">
+        <div><h3>雷達回波降雨訊號</h3><div id="nwRadar">定位後顯示附近回波</div></div>
+        <div><h3>未來一小時降雨預報</h3><div id="nwEstimate">定位後顯示降雨預報</div></div>
       </div>
-      <details id="nwMap"><summary>未來1小時定量降水預報</summary>
-        <div id="nwPeriod"></div><img hidden id="nwImage" alt="中部未來一小時累積降水預報">
-        <div id="nwLegend"></div>
-      </details>
+      <div id="nwPictures" class="nw-grid">
+        <div id="nwEcho">
+          <h3>雷達回波</h3>
+          <div id="nwEchoTime">雷達資料讀取中…</div>
+          <img hidden id="nwEchoImage" alt="附近雷達回波及 3、5 公里範圍">
+          <div id="nwEchoKey"></div>
+        </div>
+        <div id="nwMap"><h3>未來1小時定量降水預報</h3>
+          <div id="nwPeriod"></div><img hidden id="nwImage" alt="中部未來一小時累積降水預報">
+          <div id="nwLegend"></div>
+        </div>
+      </div>
     </section>
-    <script src="./current-weather.js" defer></script>
+    <script src="./current-weather.js?v=sunset01" defer></script>
 
     <section class="panel realtime-grid chapter" id="weatherWarnings">
       <div class="realtime-card">
@@ -117,7 +125,7 @@
             <p class="eyebrow">O-A0003-001</p>
             <h3>彰師大測站即時觀測</h3>
           </div>
-          <button id="reloadNCUEBtn" class="ghost">重新載入</button>
+          <button id="reloadNCUEBtn" class="compact-refresh">更新</button>
         </div>
         <div class="status" id="ncueStatus">尚未載入</div>
         <div id="ncueObservation" class="data-list"></div>
@@ -129,7 +137,7 @@
             <p class="eyebrow">環境部 AQI</p>
             <h3>彰化市空品即時觀測</h3>
           </div>
-          <button id="reloadAqiBtn" class="ghost">重新載入</button>
+          <button id="reloadAqiBtn" class="compact-refresh">更新</button>
         </div>
         <div class="status" id="aqiStatus">尚未載入</div>
         <div id="aqiObservation" class="data-list"></div>
@@ -141,7 +149,7 @@
             <p class="eyebrow">W-C0033-001</p>
             <h3>天氣警特報</h3>
           </div>
-          <button id="reloadAlertsBtn" class="ghost">重新整理</button>
+          <button id="reloadAlertsBtn" class="compact-refresh">更新</button>
         </div>
         <div id="alertList" class="alert-list ghost-status">尚未載入</div>
       </div>
@@ -152,7 +160,7 @@
             <p class="eyebrow">F-C0032-001</p>
             <h3>未來 36 小時預報</h3>
           </div>
-          <button id="reloadForecastBtn" class="ghost">重新整理</button>
+          <button id="reloadForecastBtn" class="compact-refresh">更新</button>
         </div>
         <div id="forecastSlots" class="forecast-cards"></div>
       </div>
@@ -179,13 +187,14 @@
     </section>
     <script src="./weather-cards.js" defer></script>
 
+    <div class="island-pair">
     <section id="weatherRadar" class="panel chapter realtime-map-panel">
         <div class="realtime-card-header">
           <div>
             <p class="eyebrow">O-A0059-001</p>
             <h3>雷達合成回波</h3>
           </div>
-          <button id="reloadRadarBtn" class="ghost">重新整理</button>
+          <button id="reloadRadarBtn" class="compact-refresh">更新</button>
         </div>
         <div id="radarMap" class="map-shell"></div>
         <div class="status" id="radarStatus">尚未載入</div>
@@ -197,7 +206,7 @@
             <p class="eyebrow">O-A0039-001</p>
             <h3>落雷資料</h3>
           </div>
-          <button id="reloadLightningBtn" class="ghost">重新整理</button>
+          <button id="reloadLightningBtn" class="compact-refresh">更新</button>
         </div>
         <div id="lightningMap" class="map-shell small-map"></div>
         <div class="status" id="lightningStatus">尚未載入</div>
@@ -247,13 +256,14 @@
         </details>
     </section>
 
+    </div>
     <section class="panel chapter" id="weatherTyphoon">
       <div class="realtime-card-header">
         <div>
           <p class="eyebrow">W-C0034-005</p>
           <h3>即時颱風消息與路徑</h3>
         </div>
-        <button id="reloadLiveTyphoonBtn" class="ghost">重新整理</button>
+        <button id="reloadLiveTyphoonBtn" class="compact-refresh">更新</button>
       </div>
       <div class="live-typhoon-layout">
         <div id="liveTyphoonMap" class="map-shell small-map"></div>
@@ -282,7 +292,7 @@
           </select>
         </div>
         <div class="control buttons">
-          <button id="loadBtn" class="primary">重新載入</button>
+          <button id="loadBtn" class="compact-refresh">更新</button>
           <button id="clearBtn" class="ghost">清空圖表</button>
         </div>
         <div class="control">
@@ -345,13 +355,14 @@
   </main>
 
   <main class="tab-panel" data-tab="rankings">
+    <aside class="metric-rail" aria-label="氣象項目" hidden></aside>
     <section class="panel">
       <div class="controls">
         <div class="control">
           <select id="rankingMetric"></select>
         </div>
         <div class="control buttons">
-          <button id="reloadRankingBtn" class="primary">更新排名</button>
+          <button id="reloadRankingBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
@@ -397,7 +408,7 @@
     <section id="alertOverview" class="panel">
       <div class="ao-top">
         <h2>即時預警</h2>
-        <button type="button" class="primary" id="aoRefresh">更新總覽</button>
+        <button type="button" class="compact-refresh" id="aoRefresh">更新</button>
       </div>
       <div id="aoStatus" role="status"></div>
       <div id="aoSummary" hidden>
@@ -419,31 +430,29 @@
       <div id="aoDust"></div>
     </section>
     <script src="./alert-overview.js" defer></script>
-    <h2>預警地圖<span class="legacy-table-label">與測站資料</span></h2>
+    <h2>預警地圖與測站資料</h2>
     <section class="panel">
       <div class="controls">
         <div class="control buttons">
-          <button id="changhuaAlertReloadBtn" class="primary">更新預警</button>
+          <button id="changhuaAlertReloadBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
           <div class="status" id="changhuaAlertTabStatus">尚未載入</div>
         </div>
       </div>
-      <div id="changhuaAlertTypeList" class="alert-filter-list"></div>
-      <div id="changhuaAlertTownList" class="alert-town-list"></div>
     </section>
-
-    <section class="panel ranking-layout">
+    <aside id="changhuaAlertTypeList" aria-label="選擇警戒類型" hidden></aside>
+    <section id="alertStations" class="panel ranking-layout">
       <div class="ranking-map">
         <div id="changhuaAlertMap" class="map-shell"></div>
-        <div class="hint">點選警戒類型後，地圖只顯示該警戒涉及的彰化縣鄉鎮<span class="legacy-table-label">；點擊鄉鎮可篩選右側觀測資料</span>。</div>
+        <div class="hint">點選警戒類型後，地圖只顯示該警戒涉及的彰化縣鄉鎮；點擊鄉鎮可篩選測站資料。</div>
       </div>
       <div class="ranking-table">
         <div class="table-card">
           <div class="table-header">
             <span id="changhuaAlertTableTitle">彰化縣即時預警觀測資料</span>
-            <span id="changhuaAlertTableCount" class="table-header-time"></span>
+            <select id="changhuaAlertTownList" aria-label="篩選預警鄉鎮"><option value="">全部鄉鎮</option></select>
           </div>
           <table id="changhuaAlertTable">
             <thead>
@@ -456,13 +465,15 @@
             </thead>
             <tbody id="changhuaAlertTableBody"></tbody>
           </table>
+          <button type="button" id="alertMore" aria-controls="changhuaAlertTableBody" hidden></button>
         </div>
       </div>
     </section>
   </main>
 
   <main class="tab-panel" data-tab="taiwan-rankings">
-    <section class="panel">
+    <aside class="metric-rail" aria-label="氣象項目" hidden></aside>
+    <section class="panel" hidden style="display:none">
       <div class="controls">
         <div class="control">
           <select id="taiwanRankingMetric"></select>
@@ -472,7 +483,7 @@
           <select id="taiwanRankingCounty"></select>
         </div>
         <div class="control buttons">
-          <button id="taiwanReloadRankingBtn" class="primary">更新排名</button>
+          <button id="taiwanReloadRankingBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
@@ -516,13 +527,14 @@
   </main>
 
   <main class="tab-panel" data-tab="disaster">
+    <aside class="metric-rail" aria-label="氣象項目" hidden></aside>
     <section class="panel">
       <div class="controls">
         <div class="control">
           <select id="disasterMetric"></select>
         </div>
         <div class="control buttons">
-          <button id="disasterReloadBtn" class="primary">更新資料</button>
+          <button id="disasterReloadBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
@@ -588,7 +600,7 @@
           </select>
         </div>
         <div class="control buttons">
-          <button id="healthReloadBtn" class="primary">更新資料</button>
+          <button id="healthReloadBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
@@ -657,21 +669,28 @@
   </main>
 
   <main class="tab-panel" data-tab="town-forecast">
-    <section id="forecastOverview" class="panel">
+    <section class="panel">
       <div class="fo-head">
         <h2>鄉鎮預報</h2>
-        <select id="foTown" aria-label="預報鄉鎮"></select>
-        <button id="foRefresh" type="button" class="ghost">更新預報</button>
+        <button id="foCardRefresh" type="button" class="compact-refresh">更新</button>
       </div>
-      <div id="foDays" role="group" aria-label="預報期間"></div>
-      <div id="foMetrics" role="group" aria-label="預報項目"></div>
+      <select id="foCardTown" aria-label="逐時預報鄉鎮"></select>
+      <div id="foCards"></div>
+    </section>
+    <script defer src="./forecast-overview.js?v=icons1"></script>
+    <h2>預報地圖與時間軸</h2>
+    <aside hidden id="foMetrics" aria-label="預報項目"></aside>
+    <section id="forecastOverview" class="panel">
+      <div class="fo-head refresh-row">
+        <select id="foTown" aria-label="預報鄉鎮"></select>
+        <select id="foDays" aria-label="預報期間"></select>
+
+      </div>
       <div id="foStatus" role="status"></div>
       <div id="foBody"></div>
     </section>
-    <script defer src="./forecast-overview.js"></script>
-    <h2>預報地圖與時間軸</h2>
-    <section class="panel">
-      <div class="controls industry-controls">
+    <section hidden style="display:none">
+      <div class="controls industry-controls" hidden>
         <div class="control">
           <label for="townForecastMode">預報資料</label>
           <select id="townForecastMode">
@@ -691,10 +710,6 @@
             <option value="windSpeed">風速</option>
             <option value="comfort">舒適度指數</option>
             <option value="uvIndex">紫外線指數</option>
-            <option value="maxTemperature">最高溫</option>
-            <option value="minTemperature">最低溫</option>
-            <option value="maxApparentTemperature">最高體感溫度</option>
-            <option value="minApparentTemperature">最低體感溫度</option>
           </select>
         </div>
         <div class="control">
@@ -704,23 +719,11 @@
           </select>
         </div>
         <div class="control buttons">
-          <button id="townForecastReloadBtn" class="primary">更新資料</button>
+          <button id="townForecastReloadBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
           <div class="status" id="townForecastStatus">尚未載入</div>
-        </div>
-      </div>
-      <div class="timeline" id="townForecastTimelineWrap">
-        <div class="timeline-row">
-          <label for="townForecastTimeline">預報時間軸</label>
-          <div class="timeline-actions">
-            <span id="townForecastTimelineLabel">--</span>
-            <button id="townForecastTimelinePlayBtn" class="ghost" type="button">播放</button>
-          </div>
-        </div>
-        <div class="slider">
-          <input type="range" id="townForecastTimeline" min="0" max="0" step="1" value="0" />
         </div>
       </div>
     </section>
@@ -728,7 +731,20 @@
     <section class="panel industry-layout">
       <div class="industry-map-column">
         <div id="townForecastMap" class="map-shell"></div>
-        <div class="hint">點擊彰化鄉鎮可更新右側資訊面板；地圖顏色依目前時間軸與地圖因子呈現。</div>
+        <div id="foTimelinePanel">
+          <div class="timeline" id="townForecastTimelineWrap">
+            <div class="timeline-row">
+              <label for="townForecastTimeline">預報時間軸</label>
+              <div class="timeline-actions">
+                <span id="townForecastTimelineLabel">--</span>
+                <button id="townForecastTimelinePlayBtn" class="ghost" type="button">播放</button>
+              </div>
+            </div>
+            <div class="slider">
+              <input type="range" id="townForecastTimeline" min="0" max="0" step="1" value="0" />
+            </div>
+          </div>
+        </div>
       </div>
       <aside class="industry-info-panel">
         <div class="table-card">
@@ -737,12 +753,6 @@
             <span id="townForecastDataTime" class="table-header-time"></span>
           </div>
           <div id="townForecastInfo" class="industry-info-body"></div>
-        </div>
-        <div class="table-card industry-legend-card">
-          <div class="table-header">
-            <span>地圖圖例</span>
-          </div>
-          <div id="townForecastLegend" class="town-forecast-colorbar"></div>
         </div>
       </aside>
     </section>
@@ -762,7 +772,7 @@
       <div class="io-head">
         <h2>產業氣象</h2>
         <select id="ioTown" aria-label="畜牧業鄉鎮"></select>
-        <button class="ghost" id="ioReload" type="button">更新總覽</button>
+        <button class="compact-refresh" id="ioReload" type="button">更新</button>
       </div>
       <div id="ioMenu" role="group" aria-label="產業類別">
         <button value="livestock" type="button">畜牧業</button>
@@ -809,7 +819,7 @@
           </select>
         </div>
         <div class="control buttons">
-          <button id="industryWeatherReloadBtn" class="primary">更新資料</button>
+          <button id="industryWeatherReloadBtn" class="compact-refresh">更新</button>
         </div>
         <div class="control">
           <label>狀態</label>
@@ -891,48 +901,34 @@
   </main>
 
   <main class="tab-panel" data-tab="marine">
+    <aside id="seaRail" hidden aria-label="海象項目">
+      <button type="button" data-marine-metric="windSpeed" aria-label="風速" aria-pressed="true"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h12a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M3 16h10a3 3 0 1 1-3 3"/></svg><span>風速</span></button>
+      <button type="button" data-marine-metric="windScale" aria-label="風級" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V2M4 4l17 3v5L4 15zM10 5v9M16 6v7"/></svg><span>風級</span></button>
+      <button type="button" data-marine-metric="waveHeight" aria-label="浪高" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18Q8 18 10 10T22 7Q14 6 16 13Q17 17 22 17M2 21Q8 18 13 20T22 20"/></svg><span>浪高</span></button>
+      <button type="button" data-marine-metric="current" aria-label="流速" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7q4-3 8 0t11 0m-4-2 4 2-2 4M22 17q-4 3-8 0T3 17m4 2-4-2 2-4"/></svg><span>流速</span></button>
+    </aside>
     <section id="seaOverview" class="panel">
       <div class="sea-head">
         <h2>沿海海象</h2>
-        <button type="button" class="ghost" id="seaReload">更新海象</button>
+        <button type="button" class="compact-refresh" id="seaReload">更新</button>
       </div>
-      <div id="seaAreas" role="group" aria-label="沿岸地點"></div>
+      <select id="seaAreas" aria-label="沿岸地點"><option>伸港</option><option>線西</option><option selected>鹿港</option><option>福興</option><option>芳苑</option><option>大城</option><option>崙尾灣</option></select>
       <p id="seaState" role="status"></p>
       <div id="seaTide"></div>
-      <div id="seaMetrics" hidden role="group" aria-label="沿岸趨勢"></div>
       <div id="seaSeries"></div>
     </section>
-    <script defer src="./marine-overview.js"></script>
-    <h2>沿海地圖與比較<span class="legacy-table-label">資料表</span></h2>
-    <section class="panel">
+    <script defer src="./marine-overview.js?v=coast2"></script>
+    <h2>比較資料表</h2>
+    <section hidden>
       <div class="controls marine-controls">
-        <div class="county-button-list marine-town-bar" aria-label="沿海鄉鎮">
-          <button class="county-filter-btn active" type="button" data-marine-town="">全部</button>
-          <button class="county-filter-btn" type="button" data-marine-town="伸港鄉">伸港</button>
-          <button class="county-filter-btn" type="button" data-marine-town="線西鄉">線西</button>
-          <button class="county-filter-btn" type="button" data-marine-town="鹿港鎮">鹿港</button>
-          <button class="county-filter-btn" type="button" data-marine-town="福興鄉">福興</button>
-          <button class="county-filter-btn" type="button" data-marine-town="芳苑鄉">芳苑</button>
-          <button class="county-filter-btn" type="button" data-marine-town="大城鄉">大城</button>
-          <button class="county-filter-btn" type="button" data-marine-town="崙尾灣">崙尾灣</button>
-        </div>
-        <div class="marine-filter-bars" aria-label="海象資料篩選">
-          <div class="metric-button-list marine-metric-bar" aria-label="海象資料項目">
-            <button class="metric-filter-btn active" type="button" data-marine-metric="tide">潮汐</button>
-            <button class="metric-filter-btn" type="button" data-marine-metric="windSpeed">風速</button>
-            <button class="metric-filter-btn" type="button" data-marine-metric="windScale">風級</button>
-            <button class="metric-filter-btn" type="button" data-marine-metric="waveHeight">浪高</button>
-            <button class="metric-filter-btn" type="button" data-marine-metric="current">流速</button>
-          </div>
-        </div>
         <div class="marine-update-row">
-          <button id="reloadMarineBtn" class="primary">更新資料</button>
+          <button id="reloadMarineBtn" class="compact-refresh">更新</button>
           <div class="status" id="marineTabStatus">尚未載入</div>
         </div>
       </div>
     </section>
 
-    <p class="marine-compare-hint">選擇「全部」可比較各地趨勢，單一地點的趨勢請看上方海象總覽。</p>
+    <p class="marine-compare-hint">此處比較全部沿海地點，單一地點的趨勢請看上方海象總覽。</p>
     <section id="marineContentLayout" class="panel industry-layout marine-content-layout">
       <div id="marineMapColumn" class="industry-map-column">
         <div id="marineMap" class="map-shell"></div>
@@ -995,6 +991,6 @@
     </div>
   </footer>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="./app.js?v=positron1" type="module"></script>
+  <script src="./app.js?v=top10" type="module"></script>
 </body>
 </html>

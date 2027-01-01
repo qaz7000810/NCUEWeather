@@ -111,13 +111,12 @@ body:not(:has(.tab-panel.active:is([data-tab="realtime"], [data-tab="town-foreca
 .marine-compare-hint { display: none; }
 body:not(:has(#showLegacyTables:checked)) :is(
   .legacy-table-label,
-  .ranking-layout > .ranking-table,
   .typhoon-forecast-wrap,
   #industryWeatherSupplementPanel,
   #townForecastTimelineTable table,
   #marineContentLayout table
 ) { display: none; }
-body:not(:has(#showLegacyTables:checked)) :is(.ranking-layout, #marineContentLayout) {
+body:not(:has(#showLegacyTables:checked)) #marineContentLayout {
   grid-template-columns: minmax(0,1fr);
 }
 body:not(:has(#showLegacyTables:checked)):not(:has(#showLegacy:checked)) :is(
@@ -135,4 +134,35 @@ body:not(:has(#showLegacyTables:checked)):has(#showLegacy:checked)
 }
 body:not(:has(#showLegacyTables:checked)) #marineContentLayout:not(.table-only):not(:has(#marineChartCanvas)) > aside {
   display: none;
+}
+
+.ranking-layout:not(#alertStations) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.ranking-layout:not(#alertStations) .map-shell {
+  width:100%;height:auto;aspect-ratio:1.22;min-height:290px;max-height:520px;
+}
+main:is([data-tab="taiwan-rankings"],[data-tab="disaster"]) .ranking-layout:not(#alertStations) .ranking-map .map-shell {
+  aspect-ratio:1;min-height:350px;
+}
+.ranking-layout .table-footer:empty {display:none}
+.ranking-layout .table-footer {padding:0}
+.ranking-layout .table-footer button {width:100%;padding:10px;background:#fff9e3;color:#63521c;border:0;border-radius:0;font-size:14px}
+.ranking-layout .table-footer button:hover {background:#fff0a4}
+.ranking-layout .ranking-table .table-card {overflow-x:auto}
+@media(max-width:900px){
+  .ranking-layout:not(#alertStations) {grid-template-columns:minmax(0,1fr)}
+}
+
+.ranking-map .colorbar-card {width:100%;box-sizing:border-box;min-width:0}
+@media(min-width:901px){
+  .ranking-layout:not(#alertStations) {align-items:stretch}
+  .ranking-layout:not(#alertStations) .ranking-map {display:flex;flex-direction:column;min-width:0}
+  .ranking-layout:not(#alertStations) .ranking-map > .map-shell {
+    flex:1 1 0px;aspect-ratio:auto;min-height:240px;
+  }
+  main:is([data-tab="taiwan-rankings"],[data-tab="disaster"]) .ranking-layout:not(#alertStations) .ranking-map .map-shell {
+    aspect-ratio:auto;min-height:290px;
+  }
+  .ranking-layout:not(#alertStations) .ranking-table {display:flex;flex-direction:column}
+  .ranking-layout:not(#alertStations) .table-card {flex:1 0 auto}
+  .ranking-map .colorbar-card {flex:none;margin-top:8px}
 }
